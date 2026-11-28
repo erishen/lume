@@ -6,6 +6,7 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>    /* open()/O_CREAT/O_RDWR for native_lock_file — Linux needs this explicitly */
 #include <stdlib.h>   /* realpath() / strdup() / free() for LUME_FS_ROOT */
 /* Advisory file lock + mkdir portability. On POSIX these wrap flock(2) and
  * mkdir(2); on Windows (mingw-w64) they map to LockFileEx / _mkdir so the
