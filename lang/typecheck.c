@@ -447,6 +447,7 @@ const char *const LUME_BUILTIN_NAMES[] = {
     /* math builtins (2026-09-28, builtins_math.c) */
     "abs", "sqrt", "exp", "log", "ln", "pow", "floor", "ceil", "round",
     "min", "max", "pi", "e",
+    "hex_decode", /* hex → 原始字节串（2026-11-28，SigV4 派生密钥链支撑） */
     "bitor", /* bitwise or (2026-10-28): `|` 保留给 enum variant */
     /* bitwise builtin group (2026-11-04, 自 core 846c822): 与中缀语义统一,
      * shr 为逻辑右移 */
@@ -515,6 +516,7 @@ static const BuiltinSig LUME_BUILTIN_SIG[] = {
     {"bitand",2,2}, {"bit_or",2,2}, {"bit_xor",2,2}, {"shl",2,2}, {"shr",2,2},
     {"div",2,2}, {"mod",2,2},
     {"reduce",3,3}, {"igamma",2,2}, {"ibeta",3,3}, {"tdist_cdf",2,2}, {"chisq_cdf",2,2},
+    {"hex_decode",1,1},
     {"sql_tx_begin",1,1}, {"sql_tx_exec",2,3}, {"sql_tx_commit",1,1}, {"sql_tx_rollback",1,1},
     {"normcdf",1,1}, {"erf",1,1}, {"gamma",1,1}, {"lgamma",1,1},
     {"abs",1,1}, {"sqrt",1,1}, {"exp",1,1}, {"log",1,1}, {"ln",1,1},

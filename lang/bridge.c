@@ -14,11 +14,12 @@
 extern void url_decode(char *dst, const char *src);
 /* from agent-httpd auth.c — base64-decode a Basic-auth header payload */
 extern void b64_decode(const char *in, char *out, size_t out_size);
-/* from lang/builtins_http.c — stream an upstream response to a client fd */
+/* from lang/builtins_http.c — stream an upstream response to a client fd.
+ * hook_vm/hook_fn 非空时启用 on_chunk 流拦截（逐块回调 DSL）。 */
 extern long lume_http_relay(const char *url0, Obj *hdrs, const char *method,
                             const char *body, size_t body_len,
                             int allow_private, long timeout_ms, size_t max_bytes,
-                            int out_fd);
+                            int out_fd, VM *hook_vm, Value hook_fn);
 
 /* bridge.c — the language's runtime translated into libagenthttpd.a calls.
  *
@@ -524,11 +525,15 @@ static bool try_sse(VM *vm, Value result, HttpResponse *res,
  * stream_fn 用 lume_http_relay 连上游，读一块写一块到 client_fd（真流式）。
  *
  *   return { proxy_stream: {
- *     url, method?, headers?, body?, timeout?, allow_private? } };
+ *     url, method?, headers?, body?, timeout?, allow_private?,
+ *     on_chunk? } };
  *
  * 字段：url 必填；method 默认 GET；headers 为请求头 map（可选）；
  * body 为字符串（可选，POST 用）；timeout 秒（默认 300，长生成/SSE 放宽）；
- * allow_private 默认 false（上游是私网/回环时开 true）。 */
+ * allow_private 默认 false（上游是私网/回环时开 true）；
+ * on_chunk 为 DSL 函数（可选）——每个上游块回调一次，入参为块字符串，
+ * 返回改写后的块（null/非字符串 = 原样透传）。用于流式计费（累加 SSE 帧、
+ * 末尾解析 usage）与流式协议适配（Anthropic SSE → OpenAI SSE 逐帧改写）。 */
 
 typedef struct {
     char *url;        /* strdup'd */
@@ -538,14 +543,21 @@ typedef struct {
     size_t body_len;
     long timeout_ms;
     int allow_private;
+    VM *vm;           /* on_chunk 所在 VM；NULL = 未启用流拦截 */
+    Value on_chunk;   /* DSL 函数：逐块回调（改写/计费）；vm==NULL 时忽略 */
 } ProxyStreamPayload;
 
 static long proxy_stream_flush(void *data, int fd, const HttpRequest *req, int *handled) {
     (void)req;
     ProxyStreamPayload *p = (ProxyStreamPayload *)data;
+    /* 根住 on_chunk：flush 时 VM 栈已被 vm_after_request 清空（try_proxy_stream
+     * 之后立刻 pop+reset），任何分配都可能触发 GC 回收未根的函数。压到栈上
+     * 使 relay 全程（含逐块 make_string）安全；结束再弹掉。 */
+    if (p->vm && !IS_NULL(p->on_chunk)) vm_push(p->vm, p->on_chunk);
     long n = lume_http_relay(p->url, p->headers, p->method,
                              p->body, p->body_len, p->allow_private,
-                             p->timeout_ms, 0, fd);
+                             p->timeout_ms, 0, fd, p->vm, p->on_chunk);
+    if (p->vm && !IS_NULL(p->on_chunk)) vm_pop(p->vm);
     *handled = 1;
     return n > 0 ? n : 0;
 }
@@ -585,6 +597,15 @@ static bool try_proxy_stream(VM *vm, Value result, HttpResponse *res) {
     else payload.timeout_ms = 300000L;
     Value av = map_get(vm, o, "allow_private", &f);
     if (f && IS_BOOL(av)) payload.allow_private = AS_BOOL(av) ? 1 : 0;
+    Value ocv = map_get(vm, o, "on_chunk", &f);
+    if (f && IS_OBJ(ocv) &&
+        (AS_OBJ(ocv)->type == OBJ_FUNC || AS_OBJ(ocv)->type == OBJ_NATIVE)) {
+        payload.vm = vm;
+        payload.on_chunk = ocv;
+        /* 注：不在这里根住。result 此刻仍在 VM 栈上（route_shim 持有），
+         * 且到 proxy_stream_flush 之间零分配（无 GC），函数必存活；
+         * flush 开始时由 proxy_stream_flush 压栈根住。 */
+    }
     res->stream_fn = proxy_stream_flush;
     res->stream_data = &payload;
     res->status_code = 200;       /* 会被 handled 跳过，占位 */

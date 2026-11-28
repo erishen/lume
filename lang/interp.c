@@ -1586,6 +1586,7 @@ void bridge_seed_builtins(VM *vm) {
         {"read_stdin", b_read_stdin},
         {"write_file", b_write_file},
         {"mkdir", b_mkdir},
+        {"hex_decode", b_hex_decode},
         {"lock_file", b_lock_file},
         {"unlock_file", b_unlock_file},
         {"strftime", b_strftime},
