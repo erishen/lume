@@ -931,8 +931,39 @@ static int read_body(Conn *c, sbuf *b, size_t max_bytes, const char *hdr,
  * 不跟随重定向（3xx 连同 Location 原样转发给客户端，由客户端处理）。
  * 返回：body 字节数；<0 表示失败。 */
 
+/* ---- 流拦截（on_chunk）----
+ * 把上游读到的每一块先交给 DSL 的 on_chunk 函数改写（可解析 SSE 计费、或做
+ * Anthropic→OpenAI 逐帧转换），再 write 给客户端。vm/fn 任一为空 = 纯透传。
+ * 调用约定（来自 bridge.c proxy_stream_flush 的根住）：进入时 fn 已由调用方
+ * vm_push 到栈上，因此本函数内再压/弹的参数都是安全的。
+ * 返回：写出的字节数；0 = 客户端断开；-1 = DSL 出错（中止流）。 */
+static long stream_write_chunk(VM *vm, Value fn, int out_fd,
+                               const char *buf, size_t len) {
+    const char *wb = buf;
+    size_t wl = len;
+    if (vm && !IS_NULL(fn)) {
+        Value chunk = make_string(vm, buf, len); /* fn 已在栈上，分配安全 */
+        vm_push(vm, fn);
+        vm_push(vm, chunk);
+        call_function(vm, fn, 1); /* [fn, chunk] → [result] */
+        if (vm->error) {
+            vm_pop(vm); /* 弹掉错误 null */
+            return -1;
+        }
+        Value r = vm_peek(vm, 0);
+        if (IS_OBJ(r) && AS_OBJ(r)->type == OBJ_STRING) {
+            wb = obj_string(AS_OBJ(r));
+            wl = obj_string_len(AS_OBJ(r));
+        }
+    }
+    ssize_t w = write(out_fd, wb, wl);
+    if (vm && !IS_NULL(fn)) vm_pop(vm); /* 弹掉回调结果（改写串 / null 透传） */
+    return (long)w;
+}
+
 /* 按 Content-Length / chunked / EOF 逐块读上游 body 并 write(out_fd)。 */
-static long relay_body(Conn *c, const char *hdr, int out_fd, long deadline) {
+static long relay_body(Conn *c, const char *hdr, int out_fd, long deadline,
+                       VM *hook_vm, Value hook_fn) {
     long sent = 0;
     const char *cl = strstr(hdr, "Content-Length:");
     if (cl) {
@@ -946,9 +977,9 @@ static long relay_body(Conn *c, const char *hdr, int out_fd, long deadline) {
                 size_t chunk = remaining < sizeof buf ? remaining : sizeof buf;
                 size_t got = 0;
                 if (conn_read_exact(c, buf, chunk, &got, deadline) != 0 || got == 0) break;
-                ssize_t w = write(out_fd, buf, got);
-                if (w <= 0) break; /* 客户端断开 */
-                sent += (long)w;
+                long w = stream_write_chunk(hook_vm, hook_fn, out_fd, buf, got);
+                if (w <= 0) break; /* 客户端断开 / DSL 出错 */
+                sent += w;
                 remaining -= got;
             }
         }
@@ -970,8 +1001,9 @@ static long relay_body(Conn *c, const char *hdr, int out_fd, long deadline) {
             if (!chunk) return sent;
             size_t g = 0;
             if (conn_read_exact(c, chunk, (size_t)len, &g, deadline) == 0 && g > 0) {
-                ssize_t w = write(out_fd, chunk, g);
-                if (w > 0) sent += (long)w;
+                long w = stream_write_chunk(hook_vm, hook_fn, out_fd, chunk, g);
+                if (w > 0) sent += w;
+                else { free(chunk); return sent; } /* 客户端断开 / DSL 出错 */
             }
             free(chunk);
             char crlf[2]; size_t g2 = 0;
@@ -984,9 +1016,9 @@ static long relay_body(Conn *c, const char *hdr, int out_fd, long deadline) {
         size_t g = 0;
         int r = conn_read_some(c, buf, sizeof buf, &g, deadline);
         if (r != 0 || g == 0) return sent;
-        ssize_t w = write(out_fd, buf, g);
+        long w = stream_write_chunk(hook_vm, hook_fn, out_fd, buf, g);
         if (w <= 0) return sent;
-        sent += (long)w;
+        sent += w;
     }
 }
 
@@ -1029,11 +1061,12 @@ static long relay_write_head(int status, const char *hdr, int out_fd) {
     return write(out_fd, head, (size_t)hn) == hn ? (long)hn : 0;
 }
 
-/* 把上游 URL 的响应流式转发到 out_fd（客户端 socket）。供 bridge.c 调用。 */
+/* 把上游 URL 的响应流式转发到 out_fd（客户端 socket）。供 bridge.c 调用。
+ * hook_vm/hook_fn 非空时启用 on_chunk 流拦截（逐块回调 DSL），否则纯透传。 */
 long lume_http_relay(const char *url0, Obj *hdrs, const char *method,
                      const char *body, size_t body_len,
                      int allow_private, long timeout_ms, size_t max_bytes,
-                     int out_fd) {
+                     int out_fd, VM *hook_vm, Value hook_fn) {
     (void)max_bytes; /* 流式转发不截断；上限由连接超时兜底 */
     if (!url0 || !url0[0]) return -1;
     char cur[1024]; snprintf(cur, sizeof cur, "%s", url0);
@@ -1061,7 +1094,7 @@ long lume_http_relay(const char *url0, Obj *hdrs, const char *method,
     if (rrc != 0) { conn_close(&c); return -6; }
     long hw = relay_write_head(status, hdr, out_fd);
     if (hw <= 0) { conn_close(&c); return -7; } /* 客户端断开 */
-    long sent = relay_body(&c, hdr, out_fd, deadline);
+    long sent = relay_body(&c, hdr, out_fd, deadline, hook_vm, hook_fn);
     conn_close(&c);
     return sent;
 }
