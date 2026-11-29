@@ -86,9 +86,13 @@ static void fn_collect_walk(Node *n, NodeVec *out)
     case N_FUNC_DECL:
         nv_push(out, n);
         fn_collect_walk(n->as.func.body, out);
+        for (int i = 0; i < n->as.func.arity && n->as.func.defaults; i++)
+            fn_collect_walk(n->as.func.defaults[i], out);
         return;
     case N_FUNC_LIT:
         fn_collect_walk(n->as.funclit.body, out);
+        for (int i = 0; i < n->as.funclit.arity && n->as.funclit.defaults; i++)
+            fn_collect_walk(n->as.funclit.defaults[i], out);
         return;
     case N_PROGRAM: case N_BLOCK:
         for (int i = 0; i < n->as.block.count; i++)
@@ -200,9 +204,13 @@ static void lf_rename_calls(Node *n, const char *from, const char *to)
     switch (n->type) {
     case N_FUNC_DECL:
         lf_rename_calls(n->as.func.body, from, to);
+        for (int i = 0; i < n->as.func.arity && n->as.func.defaults; i++)
+            lf_rename_calls(n->as.func.defaults[i], from, to);
         return;
     case N_FUNC_LIT:
         lf_rename_calls(n->as.funclit.body, from, to);
+        for (int i = 0; i < n->as.funclit.arity && n->as.funclit.defaults; i++)
+            lf_rename_calls(n->as.funclit.defaults[i], from, to);
         return;
     case N_PROGRAM: case N_BLOCK:
         for (int i = 0; i < n->as.block.count; i++)
@@ -314,6 +322,8 @@ static void lf_scan_locals(Node *n, NodeVec *out)
         return;
     case N_FUNC_LIT:
         lf_scan_locals(n->as.funclit.body, out);
+        for (int i = 0; i < n->as.funclit.arity && n->as.funclit.defaults; i++)
+            lf_scan_locals(n->as.funclit.defaults[i], out);
         return;
     case N_PROGRAM: case N_BLOCK:
         for (int i = 0; i < n->as.block.count; i++)
