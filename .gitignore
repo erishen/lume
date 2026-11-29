@@ -116,3 +116,6 @@ __pycache__/
 # 本机测试脚手架 (mktemp/xcrun shim, 沙箱写 /tmp 被锁时用)
 .work/
 .work-host/
+
+# Agnes/agent 本机会话临时产物 (sslprobe 探测输出等),不入库。
+.agnes/
