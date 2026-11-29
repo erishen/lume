@@ -351,6 +351,44 @@ static void native_stringify(VM *vm, int argc, Value *args, Value *out) {
     *out = make_string(vm, b.p ? b.p : "", b.len);
     free(b.p); /* copied out above; the builder owns nothing downstream */
 }
+
+/* typeof(v) — 运行时类型名(字符串): null/bool/int/float/string/list/map/
+ * function/native/env。弥补"type 是编译期类型词、typeof 是运行时自省"的缺口:
+ * 用 str(get(m,"x")) 判类型要手工猜, typeof 直接给名。 */
+static void native_typeof(VM *vm, int argc, Value *args, Value *out) {
+    if (argc < 1) { vm_set_error(vm, "typeof() needs a value"); return; }
+    Value v = args[0];
+    const char *t;
+    if (IS_NULL(v)) t = "null";
+    else if (IS_BOOL(v)) t = "bool";
+    else if (IS_INT(v)) t = "int";
+    else if (IS_FLOAT(v)) t = "float";
+    else if (IS_OBJ(v)) {
+        switch (AS_OBJ(v)->type) {
+            case OBJ_STRING: t = "string"; break;
+            case OBJ_MAP:    t = "map";    break;
+            case OBJ_LIST:   t = "list";   break;
+            case OBJ_FUNC:   t = "function"; break;
+            case OBJ_NATIVE: t = "native"; break;
+            case OBJ_ENV:    t = "env";    break;
+            default:         t = "object"; break;
+        }
+    } else {
+        t = "object";
+    }
+    *out = make_string_cstr(vm, t);
+}
+
+/* error(msg) — 主动抛运行时错误(替代 1/0 这类靠运行时崩溃凑非零退出码的
+ * hack)。消息可带格式?不, 就一个字符串参数; 语义同内建出错: 设 sticky
+ * VM error, 解释器随后报错并以非零退出。try(() => error("...")) 可接住。 */
+static void native_error(VM *vm, int argc, Value *args, Value *out) {
+    if (argc < 1) { vm_set_error(vm, "error() needs a message"); return; }
+    const char *s = NULL;
+    if (!arg_string(vm, args[0], &s)) return;
+    vm_set_error(vm, "%s", s);
+    *out = val_null();
+}
 static void native_now(VM *vm, int argc, Value *args, Value *out) {
     (void)vm; (void)argc; (void)args;
     *out = val_int((long long)time(NULL));
@@ -908,6 +946,8 @@ Value b_sql_query(VM *vm, int argc, Value *args)  { return vm_native(vm, argc, a
 Value b_sql_write(VM *vm, int argc, Value *args)  { return vm_native(vm, argc, args, native_sql_write); }
 Value b_json(VM *vm, int argc, Value *args)      { return vm_native(vm, argc, args, native_json); }
 Value b_stringify(VM *vm, int argc, Value *args) { return vm_native(vm, argc, args, native_stringify); }
+Value b_typeof(VM *vm, int argc, Value *args)    { return vm_native(vm, argc, args, native_typeof); }
+Value b_error(VM *vm, int argc, Value *args)     { return vm_native(vm, argc, args, native_error); }
 Value b_now(VM *vm, int argc, Value *args)        { return vm_native(vm, argc, args, native_now); }
 Value b_env(VM *vm, int argc, Value *args)        { return vm_native(vm, argc, args, native_env); }
 Value b_argv(VM *vm, int argc, Value *args)       { return vm_native(vm, argc, args, native_argv); }

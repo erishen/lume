@@ -4,6 +4,27 @@ All notable changes to Lume are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and versions aim for
 [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **`typeof(v)` — 运行时类型自省内建。** 返回 `null`/`bool`/`int`/`float`/`string`/
+  `list`/`map`/`function`/`native`/`env` 名字符串。`type` 是编译期类型词，`typeof`
+  补运行时自省：判断 `json()` 结果或未知 map 值类型不再靠手工猜。
+- **`error(msg)` — 主动抛运行时错误。** 设 sticky VM error，未捕获则报错并以非零
+  退出；`try(() => error("..."))` 可接住（返回 `{ ok: null, err: msg }`）。替代
+  `1/0` 这类靠运行时崩溃凑退出码的 hack。
+- **`let x;` / `let x: T;` — 无初始化声明。** 未注解的类型为 `any`（后续赋值自由），
+  注解则保持 `T`；运行时初始为 `null`。`let tr;` 后分 if/else 赋值不必再
+  `let tr = {};` 兜底。
+- **默认参数 `func f(a, b = 3)`。** 尾部参数可带默认值（一旦出现默认值，其后的参数
+  也必须默认——尾随约束）；调用时缺省参数以默认表达式填充，可引用外层变量与更早的
+  参数（`b = a * 2`、`c = base`）。`func`/箭头/闭包三者通用。arity 检查按
+  `required..arity` 区间（`expects 1 to 2 argument(s)`），默认值类型按参数注解强制。
+- **`let x = null;` 无注解时统一为 `any`。** 声明类型放宽为 `any`，后续可赋任意值
+  （`best = {...}` 或 `best = "s"`）；运行时值仍为 `null` 直到赋值。带注解
+  （`let x: map = null`）则保持注解不变。
+
 ## [0.15.0] - 2026-11-26
 
 ### Added
