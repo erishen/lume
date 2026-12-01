@@ -19,6 +19,15 @@ size_t obj_string_len(Obj *o) { return o->as.str.len; }
 
 /* ---------- GC ---------- */
 
+/* GC threshold ceiling. The threshold doubles after every collection to
+ * amortise mark-sweep cost, but the old ceiling was 1GB — on a long-lived
+ * worker RSS therefore ratcheted towards that ceiling even though the live
+ * heap is only a few MB, because swept pages go back to the allocator rather
+ * than to the OS (musl keeps them; there is no malloc_trim). That is exactly
+ * how a blog worker climbed into its cgroup limit. 32MB keeps collections
+ * cheap (live heap ~2-6MB) while bounding peak RSS to a few tens of MB. */
+#define GC_THRESHOLD_CEILING (32u * 1024 * 1024)
+
 Obj *gc_alloc(VM *vm, ObjType type, size_t extra) {
     /* A value-derived `extra` (e.g. a string length from an untrusted source)
      * must never let `sizeof(Obj) + extra` wrap a size_t and hand calloc a
@@ -42,6 +51,10 @@ char *gc_strdup(VM *vm, const char *s, size_t n) {
     char *copy = malloc(n + 1);
     if (n) memcpy(copy, s, n);
     copy[n] = '\0';
+    /* Strings dominate per-request garbage (rendered HTML is built and thrown
+     * away every render), but only the Obj headers used to reach the counter,
+     * so the heap could pass the threshold by a wide margin before a sweep. */
+    vm->bytes_allocated += n + 1;
     if (vm->bytes_allocated > vm->gc_threshold) gc_collect(vm);
     return copy;
 }
@@ -155,7 +168,8 @@ void gc_collect(VM *vm) {
         }
     }
     vm->bytes_allocated = 0;
-    if (vm->gc_threshold < (1u << 30)) vm->gc_threshold *= 2;
+    if (vm->gc_threshold < GC_THRESHOLD_CEILING) vm->gc_threshold *= 2;
+    if (vm->gc_threshold > GC_THRESHOLD_CEILING) vm->gc_threshold = GC_THRESHOLD_CEILING;
 }
 
 /* ---------- teardown ---------- */
