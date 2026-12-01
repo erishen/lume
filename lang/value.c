@@ -24,9 +24,11 @@ size_t obj_string_len(Obj *o) { return o->as.str.len; }
  * worker RSS therefore ratcheted towards that ceiling even though the live
  * heap is only a few MB, because swept pages go back to the allocator rather
  * than to the OS (musl keeps them; there is no malloc_trim). That is exactly
- * how a blog worker climbed into its cgroup limit. 32MB keeps collections
- * cheap (live heap ~2-6MB) while bounding peak RSS to a few tens of MB. */
-#define GC_THRESHOLD_CEILING (32u * 1024 * 1024)
+ * how a blog worker climbed into its cgroup limit. 16MB keeps collections
+ * cheap (live heap ~2-6MB) while bounding peak RSS: measured on a 2-worker
+ * blog, 32MB plateaued at ~100MB RSS and 16MB at ~63MB, both flat after
+ * ~240 requests, with no measurable latency change. */
+#define GC_THRESHOLD_CEILING (16u * 1024 * 1024)
 
 Obj *gc_alloc(VM *vm, ObjType type, size_t extra) {
     /* A value-derived `extra` (e.g. a string length from an untrusted source)
