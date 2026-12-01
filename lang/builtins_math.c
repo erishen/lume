@@ -839,7 +839,7 @@ static void native_rsi(VM *vm, int argc, Value *args, Value *out) {
 
 /* Cutler RSI (etl-consistent): gain/loss 是最近 w 个价变的 rolling(w) 均值,
  * 窗口是「本地」的 → 尾值只依赖最后 w+1 根收盘价, 无 EMA 种子 warm-up, 可
- * 精确复现 stock-analyzer 的 pandas _calculate_rsi(逐字节一致)。边界复刻
+ * 精确复现 pandas _calculate_rsi(逐字节一致)。边界复刻
  * pandas loss.replace(0, inf): loss 均值==0 → rs=gm/inf=0 → RSI=0(不是 100)。
  * 返回全长度 list([NaN]*w + [w+1] 个值), 与 rsi() 同形, 供 tail_k 取尾值。 */
 static void native_rsi_cutler(VM *vm, int argc, Value *args, Value *out) {
