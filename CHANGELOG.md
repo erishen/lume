@@ -6,8 +6,18 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-03
+
 ### Added
 
+- **`hex_decode(s)` — hex → 原始字节串内建。** `hmac_sha256` 只返回 hex，
+  SigV4 派生密钥链需要把每步 HMAC 的 hex 还原成原始字节作下一步 key。
+  非偶数长度或非 hex 字符直接报错，不做静默截断。
+- **`on_chunk` 流拦截钩子。** 响应流式输出时按 chunk 回调，网关可做
+  usage 观测与计费解析，不改变响应内容、不重复扣费。
+- **`num_str(x)` — 全精度往返数字格式化。** 整数保留精确 i64 拼写，
+  浮点按 `%.15g`→`%.16g`→`%.17g` 逐档试探，取第一个 `strtod()` 能位级
+  还原的拼写；`str()`/`json()` 仍是紧凑 `%g` 展示档。
 - **`typeof(v)` — 运行时类型自省内建。** 返回 `null`/`bool`/`int`/`float`/`string`/
   `list`/`map`/`function`/`native`/`env` 名字符串。`type` 是编译期类型词，`typeof`
   补运行时自省：判断 `json()` 结果或未知 map 值类型不再靠手工猜。
@@ -24,6 +34,16 @@ All notable changes to Lume are documented here. The format follows
 - **`let x = null;` 无注解时统一为 `any`。** 声明类型放宽为 `any`，后续可赋任意值
   （`best = {...}` 或 `best = "s"`）；运行时值仍为 `null` 直到赋值。带注解
   （`let x: map = null`）则保持注解不变。
+
+### Fixed
+
+- **`str_match` / `regex` 支持内嵌 NUL。** regcomp/regexec 是 C 字符串 API，
+  pattern 或 haystack 里的字节 0 会截断输入。改为在本侧做 1:1 备用字节
+  转写（`regex_nul.h`），正则偏移不变，匹配出的 text/groups 再还原成 NUL。
+- **`lang/` 与 lume-core 的 pin 同步。** pin 推到 `a80ec70`，`regex_nul.h`
+  纳入同步集；`lume_str_abi.h` 保持 core-only（只有 rt.c 与 native emitter
+  引用它，host 自带字符串内建）。
+
 
 ## [0.15.0] - 2026-11-26
 
