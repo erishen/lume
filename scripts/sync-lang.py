@@ -171,7 +171,12 @@ CORE_ONLY_PREFIXES = ("backend", "codegen", "llvm_", "irbuf", "fuzz_",
 # lang/PIN.lag with `sync-lang.py accept-lag`, (6) documenting the policy in
 # TODO.md P14. See lume-core/TODO.md P14 and this repo's TODO.md P14 mirror.
 CORE_ONLY_NAMES = {"rt.c", "server.h", "sql_guard_internal.h",
-                   "builtins_spawn.c"}
+                   "builtins_spawn.c",
+                   # P13 string ABI header: included only by rt.c and the
+                   # native emitters/bridge (all core-only), and the host's
+                   # str builtins live in host-owned builtins_str.c.
+                   "lume_str_abi.h",
+                   }
 
 GREEN = "\033[32m"
 YELLOW = "\033[33m"

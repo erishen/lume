@@ -250,7 +250,7 @@ static Node *parse_block_impl(Parser *p) {
 /* func ( a, b ) — params consumed, names + types + arity returned.
  * A param type (nullable Type*) is NULL when unannotated. */
 bool parse_params(Parser *p, char ***names_out, Type ***types_out,
-                  Node ***defaults_out, int *arity_out, int *required_out) {
+                         Node ***defaults_out, int *arity_out, int *required_out) {
     char **names = NULL;
     Type **types = NULL;
     Node **defaults = NULL;
