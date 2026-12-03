@@ -12,5 +12,5 @@
 core_dir: ../lume-core
 sha: a80ec70c5348650cb6aa9dbc6ed4c386d2cd922e
 version: v0.15.0-15-ga80ec70
-synced_at: 2026-12-03 19:53:14
+synced_at: 2026-12-03 20:08:07
 host_owned: bridge_stub.c builtins.c builtins.h builtins_catalog.c builtins_fs.c builtins_http.c builtins_internal.h builtins_math.c builtins_sql.c interp.c loader.c lume.h main.c typecheck.c typecheck_expr.c typecheck_stmt.c value.c vdom.c

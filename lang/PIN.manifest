@@ -11,6 +11,7 @@ parser.c 308857a97b3da534867406fa6ba26236
 parser_expr.c 326a99bca8659d09a9b8418c93f21786
 parser_internal.h c1148a337ea652339806e615b85e3939
 parser_stmt.c 123899179781e68ab7cb82575ef66886
+regex_nul.h e0c8c4a025ac43d0d2aa4f011c1d9d08
 sbuf.h a88370a85fe1236163292a7692f1e18c
 token.c 5a141fb7bedbc8b6e24ee7d2a2255a86
 typecheck_internal.h a659b9053d0bcfda9ee54ddddf88cdba

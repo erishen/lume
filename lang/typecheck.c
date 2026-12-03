@@ -430,7 +430,7 @@ const char *const LUME_BUILTIN_NAMES[] = {
     /* SQLite (2026-10-12, builtins_sql.c): registered in every build;
      * without libsqlite3 the runtime stub reports the missing dep. */
     "sql_query", "sql_write",
-    "json", "stringify", "typeof", "error", "now", "el", "render", "html",
+    "json", "stringify", "typeof", "error", "num_str", "now", "el", "render", "html",
     "float", "bool", "string", "type", "Result", /* type words usable as idents */
     "write", "read", /* built-in verb groups (see seed_verb_groups) */
     "env", "argv", "files", "read_file", "read_stdin", "write_file", "mkdir", "strftime", "put",
@@ -512,6 +512,7 @@ typedef struct { const char *name; int min; int max; } BuiltinSig;
 static const BuiltinSig LUME_BUILTIN_SIG[] = {
     /* exact arity */
     {"len",1,1}, {"keys",1,1}, {"json",1,-1}, {"stringify",1,-1},
+    {"num_str",1,1},
     {"typeof",1,1}, {"error",1,1},
     {"render",1,1}, {"sort",1,1}, {"str_match",2,2}, {"regex",2,2},
     {"multipart",2,2},

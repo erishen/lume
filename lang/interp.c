@@ -1587,6 +1587,7 @@ void bridge_seed_builtins(VM *vm) {
         {"sha256", b_sha256},
         {"hmac_sha256", b_hmac_sha256},
         {"hex_decode", b_hex_decode},
+        {"num_str", b_num_str}, /* 全精度往返数字格式化 (2026-12-03) */
         {"base64_encode", b_base64_encode},
         {"base64_decode", b_base64_decode},
         {"ed25519_pubkey", b_ed25519_pubkey},
