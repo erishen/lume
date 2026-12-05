@@ -124,6 +124,23 @@ void native_http_delete(VM *vm, int argc, Value *args, Value *out);
  * 表现为首次 HTTPS 出站连接被掐断。返回 0 成功 / -1 失败 / 1 无 libssl。 */
 int lume_http_warmup(void);
 
+/* ---- proxy_stream 多候选（bridge.c → builtins_http.c）----
+ * 每个候选自带 URL/method/headers/body/id；bridge 拥有字符串生命周期，
+ * relay 只读。headers 是请求内 GC 对象，只在写上游请求头时使用。 */
+typedef struct {
+    const char *url;
+    char method[8];
+    Obj *headers;
+    const char *body;
+    size_t body_len;
+    const char *id;
+} LumeRelayTarget;
+
+long lume_http_relay_multi(const LumeRelayTarget *targets, int ntargets,
+                           int allow_private, long timeout_ms, size_t max_bytes,
+                           int out_fd, VM *hook_vm, Value hook_fn,
+                           Value on_attempt);
+
 /* ---- 高阶集合函数(builtins_hof.c) ---- */
 void native_range(VM *vm, int argc, Value *args, Value *out);
 void native_map(VM *vm, int argc, Value *args, Value *out);

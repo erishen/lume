@@ -1061,42 +1061,157 @@ static long relay_write_head(int status, const char *hdr, int out_fd) {
     return write(out_fd, head, (size_t)hn) == hn ? (long)hn : 0;
 }
 
-/* 把上游 URL 的响应流式转发到 out_fd（客户端 socket）。供 bridge.c 调用。
- * hook_vm/hook_fn 非空时启用 on_chunk 流拦截（逐块回调 DSL），否则纯透传。 */
-long lume_http_relay(const char *url0, Obj *hdrs, const char *method,
-                     const char *body, size_t body_len,
-                     int allow_private, long timeout_ms, size_t max_bytes,
-                     int out_fd, VM *hook_vm, Value hook_fn) {
+/* 上游状态是否值得换下一个候选重试。只在**还没向客户端写响应头**时使用：
+ * 4xx 里的 400/404 是请求或路由问题，换 provider 也不会变好；401/402/403
+ * 是凭据/额度问题，429 是限流，5xx 是上游故障——这些都应该切走。 */
+static int stream_status_retryable(int status) {
+    return status == 401 || status == 402 || status == 403 || status == 408 ||
+           status == 429 || status >= 500;
+}
+
+/* 通知 DSL：{on_attempt(id, status)}。status=0 表示连接/读头失败。
+ * 回调出错不能污染整个请求：健康上报失败就清掉错误继续流。 */
+static void notify_attempt(VM *vm, Value fn, const char *id, int status) {
+    if (!vm || IS_NULL(fn)) return;
+    vm_push(vm, fn);
+    const char *sid = id ? id : "";
+    vm_push(vm, make_string(vm, sid, strlen(sid)));
+    vm_push(vm, val_int(status));
+    call_function(vm, fn, 2);
+    vm_pop(vm); /* 回调结果（出错时是 null） */
+    if (vm->error) {
+        vm->error = false;
+        vm->error_msg[0] = '\0';
+    }
+}
+
+/* 尝试一个上游。allow_retry=1 时，连接失败或可重试状态码会只关闭连接、
+ * 不写客户端，由调用方换下一个候选；否则原样把状态写出去。
+ * status_out 始终回填已读到的状态（连接失败为 0），retry_out 表示可换。 */
+static long relay_target(const LumeRelayTarget *t, int allow_private,
+                         long deadline, size_t max_bytes, int out_fd,
+                         VM *hook_vm, Value hook_fn, Value on_attempt,
+                         int allow_retry, int *status_out, int *retry_out) {
+    *status_out = 0;
+    *retry_out = 0;
     (void)max_bytes; /* 流式转发不截断；上限由连接超时兜底 */
-    if (!url0 || !url0[0]) return -1;
-    char cur[1024]; snprintf(cur, sizeof cur, "%s", url0);
+    if (!t || !t->url || !t->url[0]) {
+        notify_attempt(hook_vm, on_attempt, t ? t->id : NULL, 0);
+        if (allow_retry) *retry_out = 1;
+        return -1;
+    }
+    char cur[1024]; snprintf(cur, sizeof cur, "%s", t->url);
     char hostbuf[512];
     char hdr[HTTP_MAX_HEADER_SZ];
     int status = 0;
     sbuf req_body = {0};
-    if (body && body_len > 0) { req_body.p = (char *)body; req_body.len = body_len; req_body.cap = body_len; }
+    if (t->body && t->body_len > 0) {
+        req_body.p = (char *)t->body;
+        req_body.len = t->body_len;
+        req_body.cap = t->body_len;
+    }
 
     Url u; memset(&u, 0, sizeof u);
-    if (url_parse(cur, hostbuf, sizeof hostbuf, &u) != 0) return -2;
-    if (!allow_private && host_blocked(u.host)) return -3;
+    if (url_parse(cur, hostbuf, sizeof hostbuf, &u) != 0) {
+        notify_attempt(hook_vm, on_attempt, t->id, 0);
+        if (allow_retry) *retry_out = 1;
+        return -2;
+    }
+    if (!allow_private && host_blocked(u.host)) {
+        notify_attempt(hook_vm, on_attempt, t->id, 0);
+        if (allow_retry) *retry_out = 1;
+        return -3;
+    }
     Conn c = { -1, NULL, { 0 } };
-    long deadline = now_ms() + timeout_ms;
     const char *px = effective_proxy(&u);
     int rc = open_conn(&u, px, &c, deadline);
-    if (rc != 0) { conn_close(&c); return -4; }
+    if (rc != 0) {
+        conn_close(&c);
+        notify_attempt(hook_vm, on_attempt, t->id, 0);
+        if (allow_retry) *retry_out = 1;
+        return -4;
+    }
     sbuf req = {0};
-    int brc = build_request(&req, &u, px, hdrs, method ? method : "GET", &req_body, NULL);
+    int brc = build_request(&req, &u, px, t->headers,
+                            t->method[0] ? t->method : "GET", &req_body, NULL);
     if (brc == 0) brc = conn_write(&c, req.p, req.len, deadline);
     free(req.p);
-    if (brc != 0) { conn_close(&c); return -5; }
+    if (brc != 0) {
+        conn_close(&c);
+        notify_attempt(hook_vm, on_attempt, t->id, 0);
+        if (allow_retry) *retry_out = 1;
+        return -5;
+    }
     memset(hdr, 0, sizeof hdr);
     int rrc = read_head(&c, hdr, sizeof hdr, &status, deadline);
-    if (rrc != 0) { conn_close(&c); return -6; }
+    if (rrc != 0) {
+        conn_close(&c);
+        notify_attempt(hook_vm, on_attempt, t->id, 0);
+        if (allow_retry) *retry_out = 1;
+        return -6;
+    }
+    *status_out = status;
+    notify_attempt(hook_vm, on_attempt, t->id, status);
+    if (allow_retry && stream_status_retryable(status)) {
+        conn_close(&c);
+        *retry_out = 1;
+        return -8;
+    }
     long hw = relay_write_head(status, hdr, out_fd);
     if (hw <= 0) { conn_close(&c); return -7; } /* 客户端断开 */
     long sent = relay_body(&c, hdr, out_fd, deadline, hook_vm, hook_fn);
     conn_close(&c);
     return sent;
+}
+
+/* 单上游兼容入口：语义与旧版一致（不重试，429 也原样写给客户端）。 */
+long lume_http_relay(const char *url0, Obj *hdrs, const char *method,
+                     const char *body, size_t body_len,
+                     int allow_private, long timeout_ms, size_t max_bytes,
+                     int out_fd, VM *hook_vm, Value hook_fn) {
+    LumeRelayTarget t;
+    memset(&t, 0, sizeof t);
+    t.url = url0;
+    snprintf(t.method, sizeof t.method, "%s", method ? method : "GET");
+    t.headers = hdrs;
+    t.body = body;
+    t.body_len = body_len;
+    int status = 0, retry = 0;
+    return relay_target(&t, allow_private, now_ms() + timeout_ms, max_bytes,
+                        out_fd, hook_vm, hook_fn, val_null(), 0, &status, &retry);
+}
+
+/* 多候选入口：在写客户端响应头之前逐个尝试，首个不可重试的状态胜出。
+ * 全部候选都失败时写一个 502 JSON，避免客户端收到空 200。 */
+long lume_http_relay_multi(const LumeRelayTarget *targets, int ntargets,
+                           int allow_private, long timeout_ms, size_t max_bytes,
+                           int out_fd, VM *hook_vm, Value hook_fn,
+                           Value on_attempt) {
+    if (!targets || ntargets <= 0) return -1;
+    long deadline = now_ms() + timeout_ms;   /* 所有候选共享总预算 */
+    for (int i = 0; i < ntargets; i++) {
+        int status = 0, retry = 0;
+        long sent = relay_target(&targets[i], allow_private, deadline, max_bytes,
+                                 out_fd, hook_vm, hook_fn, on_attempt, 1,
+                                 &status, &retry);
+        if (!retry) return sent;
+        if (now_ms() >= deadline) break;
+    }
+    static const char msg[] = "{\"error\":\"all upstream candidates failed\",\"error_type\":\"upstream_exhausted\"}";
+    char head[256];
+    int hn = snprintf(head, sizeof head,
+        "HTTP/1.1 502 Bad Gateway\r\n"
+        "Content-Type: application/json\r\n"
+        "Content-Length: %zu\r\n"
+        "Cache-Control: no-cache\r\n"
+        "Connection: close\r\n"
+        "X-Content-Type-Options: nosniff\r\n"
+        "\r\n", strlen(msg));
+    if (hn <= 0 || (size_t)hn >= sizeof head) return 0;
+    ssize_t hw = write(out_fd, head, (size_t)hn);
+    if (hw <= 0) return 0;
+    ssize_t bw = write(out_fd, msg, strlen(msg));
+    return (long)(hw + (bw > 0 ? bw : 0));
 }
 
 /* ---- 内建 ---- */

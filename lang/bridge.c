@@ -20,6 +20,10 @@ extern long lume_http_relay(const char *url0, Obj *hdrs, const char *method,
                             const char *body, size_t body_len,
                             int allow_private, long timeout_ms, size_t max_bytes,
                             int out_fd, VM *hook_vm, Value hook_fn);
+extern long lume_http_relay_multi(const LumeRelayTarget *targets, int ntargets,
+                                  int allow_private, long timeout_ms, size_t max_bytes,
+                                  int out_fd, VM *hook_vm, Value hook_fn,
+                                  Value on_attempt);
 
 /* bridge.c — the language's runtime translated into libagenthttpd.a calls.
  *
@@ -536,28 +540,83 @@ static bool try_sse(VM *vm, Value result, HttpResponse *res,
  * 末尾解析 usage）与流式协议适配（Anthropic SSE → OpenAI SSE 逐帧改写）。 */
 
 typedef struct {
-    char *url;        /* strdup'd */
-    char method[8];
-    Obj *headers;     /* 请求内 GC 存活期有效 */
-    char *body;       /* malloc'd 拷贝或 NULL */
-    size_t body_len;
+    LumeRelayTarget *targets; /* NULL = 旧单 URL 模式 */
+    int ntargets;
+    int failover;             /* 1 = targets 列表，允许首帧前换候选 */
     long timeout_ms;
     int allow_private;
-    VM *vm;           /* on_chunk 所在 VM；NULL = 未启用流拦截 */
-    Value on_chunk;   /* DSL 函数：逐块回调（改写/计费）；vm==NULL 时忽略 */
+    VM *vm;                   /* 回调所在 VM；NULL = 未启用流拦截 */
+    Value on_chunk;           /* 逐块改写/计费 */
+    Value on_attempt;         /* 每个候选读头后回调 (id, status) */
 } ProxyStreamPayload;
+
+static void proxy_payload_free(ProxyStreamPayload *p) {
+    if (!p->targets) return;
+    for (int i = 0; i < p->ntargets; i++) {
+        free((char *)p->targets[i].url);
+        free((char *)p->targets[i].body);
+        free((char *)p->targets[i].id);
+    }
+    free(p->targets);
+    p->targets = NULL;
+    p->ntargets = 0;
+}
+
+/* 解析一个候选 map：url 必填，method/headers/body/id 可选。字符串全部
+ * strdup 成 C 生命周期，避免 flush 阶段依赖已出栈的请求 GC 对象。 */
+static bool parse_stream_target(VM *vm, Obj *o, LumeRelayTarget *t) {
+    memset(t, 0, sizeof *t);
+    int f = 0;
+    Value uv = map_get(vm, o, "url", &f);
+    if (!f || !IS_OBJ(uv) || AS_OBJ(uv)->type != OBJ_STRING) return false;
+    t->url = strdup(obj_string(AS_OBJ(uv)));
+    if (!t->url) return false;
+    Value mv = map_get(vm, o, "method", &f);
+    if (f && IS_OBJ(mv) && AS_OBJ(mv)->type == OBJ_STRING)
+        snprintf(t->method, sizeof t->method, "%s", obj_string(AS_OBJ(mv)));
+    else
+        snprintf(t->method, sizeof t->method, "GET");
+    Value hv = map_get(vm, o, "headers", &f);
+    if (f && IS_OBJ(hv) && AS_OBJ(hv)->type == OBJ_MAP) t->headers = AS_OBJ(hv);
+    Value bv = map_get(vm, o, "body", &f);
+    if (f && IS_OBJ(bv) && AS_OBJ(bv)->type == OBJ_STRING) {
+        Obj *s = AS_OBJ(bv);
+        t->body_len = s->as.str.len;
+        if (t->body_len > 0) {
+            t->body = malloc(t->body_len);
+            if (!t->body) { free((char *)t->url); t->url = NULL; return false; }
+            memcpy((char *)t->body, obj_string(s), t->body_len);
+        }
+    }
+    Value iv = map_get(vm, o, "id", &f);
+    if (f && IS_OBJ(iv) && AS_OBJ(iv)->type == OBJ_STRING) {
+        t->id = strdup(obj_string(AS_OBJ(iv)));
+        if (!t->id) { free((char *)t->url); free((char *)t->body); t->url = NULL; return false; }
+    }
+    return true;
+}
 
 static long proxy_stream_flush(void *data, int fd, const HttpRequest *req, int *handled) {
     (void)req;
     ProxyStreamPayload *p = (ProxyStreamPayload *)data;
-    /* 根住 on_chunk：flush 时 VM 栈已被 vm_after_request 清空（try_proxy_stream
-     * 之后立刻 pop+reset），任何分配都可能触发 GC 回收未根的函数。压到栈上
-     * 使 relay 全程（含逐块 make_string）安全；结束再弹掉。 */
+    /* 根住回调：flush 时 VM 栈已被 vm_after_request 清空，任何分配都可能
+     * 触发 GC 回收未根的函数。结束再弹掉。 */
     if (p->vm && !IS_NULL(p->on_chunk)) vm_push(p->vm, p->on_chunk);
-    long n = lume_http_relay(p->url, p->headers, p->method,
-                             p->body, p->body_len, p->allow_private,
-                             p->timeout_ms, 0, fd, p->vm, p->on_chunk);
+    if (p->vm && !IS_NULL(p->on_attempt)) vm_push(p->vm, p->on_attempt);
+    long n;
+    if (p->failover) {
+        n = lume_http_relay_multi(p->targets, p->ntargets,
+                                  p->allow_private, p->timeout_ms, 0, fd,
+                                  p->vm, p->on_chunk, p->on_attempt);
+    } else {
+        LumeRelayTarget *t = &p->targets[0];
+        n = lume_http_relay(t->url, t->headers, t->method,
+                            t->body, t->body_len, p->allow_private,
+                            p->timeout_ms, 0, fd, p->vm, p->on_chunk);
+    }
+    if (p->vm && !IS_NULL(p->on_attempt)) vm_pop(p->vm);
     if (p->vm && !IS_NULL(p->on_chunk)) vm_pop(p->vm);
+    proxy_payload_free(p);
     *handled = 1;
     return n > 0 ? n : 0;
 }
@@ -568,44 +627,55 @@ static bool try_proxy_stream(VM *vm, Value result, HttpResponse *res) {
     Value pv = map_get(vm, AS_OBJ(result), "proxy_stream", &found);
     if (!found || !IS_OBJ(pv) || AS_OBJ(pv)->type != OBJ_MAP) return false;
     Obj *o = AS_OBJ(pv);
-    int f = 0;
-    Value uv = map_get(vm, o, "url", &f);
-    if (!f || !IS_OBJ(uv) || AS_OBJ(uv)->type != OBJ_STRING) return false;
     static ProxyStreamPayload payload;   /* 单线程请求处理，无并发写 */
     memset(&payload, 0, sizeof payload);
-    payload.url = strdup(obj_string(AS_OBJ(uv)));
-    if (!payload.url) return false;
-    Value mv = map_get(vm, o, "method", &f);
-    if (f && IS_OBJ(mv) && AS_OBJ(mv)->type == OBJ_STRING)
-        snprintf(payload.method, sizeof payload.method, "%s", obj_string(AS_OBJ(mv)));
-    else
-        snprintf(payload.method, sizeof payload.method, "GET");
-    Value hv = map_get(vm, o, "headers", &f);
-    if (f && IS_OBJ(hv) && AS_OBJ(hv)->type == OBJ_MAP) payload.headers = AS_OBJ(hv);
-    Value bv = map_get(vm, o, "body", &f);
-    if (f && IS_OBJ(bv) && AS_OBJ(bv)->type == OBJ_STRING) {
-        Obj *s = AS_OBJ(bv);
-        payload.body_len = s->as.str.len;
-        if (payload.body_len > 0) {
-            payload.body = malloc(payload.body_len);
-            if (!payload.body) { free(payload.url); return false; }
-            memcpy(payload.body, obj_string(s), payload.body_len);
+
+    int f = 0;
+    Value tv = map_get(vm, o, "targets", &f);
+    if (f && IS_OBJ(tv) && AS_OBJ(tv)->type == OBJ_LIST && AS_OBJ(tv)->as.list.count > 0) {
+        Obj *list = AS_OBJ(tv);
+        payload.ntargets = list->as.list.count;
+        payload.failover = 1;
+        payload.targets = calloc((size_t)payload.ntargets, sizeof(LumeRelayTarget));
+        if (!payload.targets) return false;
+        for (int i = 0; i < payload.ntargets; i++) {
+            Value it = list->as.list.items[i];
+            if (!IS_OBJ(it) || AS_OBJ(it)->type != OBJ_MAP ||
+                !parse_stream_target(vm, AS_OBJ(it), &payload.targets[i])) {
+                proxy_payload_free(&payload);
+                return false;
+            }
+        }
+    } else {
+        payload.ntargets = 1;
+        payload.failover = 0;
+        payload.targets = calloc(1, sizeof(LumeRelayTarget));
+        if (!payload.targets) return false;
+        if (!parse_stream_target(vm, o, &payload.targets[0])) {
+            proxy_payload_free(&payload);
+            return false;
         }
     }
-    Value tv = map_get(vm, o, "timeout", &f);
-    if (f && IS_NUM(tv)) payload.timeout_ms = (long)(AS_NUM(tv) * 1000.0);
+
+    Value mv = map_get(vm, o, "timeout", &f);
+    if (f && IS_NUM(mv)) payload.timeout_ms = (long)(AS_NUM(mv) * 1000.0);
     else payload.timeout_ms = 300000L;
     Value av = map_get(vm, o, "allow_private", &f);
     if (f && IS_BOOL(av)) payload.allow_private = AS_BOOL(av) ? 1 : 0;
     Value ocv = map_get(vm, o, "on_chunk", &f);
     if (f && IS_OBJ(ocv) &&
         (AS_OBJ(ocv)->type == OBJ_FUNC || AS_OBJ(ocv)->type == OBJ_NATIVE)) {
-        payload.vm = vm;
         payload.on_chunk = ocv;
-        /* 注：不在这里根住。result 此刻仍在 VM 栈上（route_shim 持有），
-         * 且到 proxy_stream_flush 之间零分配（无 GC），函数必存活；
-         * flush 开始时由 proxy_stream_flush 压栈根住。 */
     }
+    Value oav = map_get(vm, o, "on_attempt", &f);
+    if (f && IS_OBJ(oav) &&
+        (AS_OBJ(oav)->type == OBJ_FUNC || AS_OBJ(oav)->type == OBJ_NATIVE)) {
+        payload.on_attempt = oav;
+    }
+    if (!IS_NULL(payload.on_chunk) || !IS_NULL(payload.on_attempt)) payload.vm = vm;
+    /* 注：不在这里根住。result 此刻仍在 VM 栈上（route_shim 持有），
+     * 且到 proxy_stream_flush 之间零分配（无 GC），函数必存活；
+     * flush 开始时由 proxy_stream_flush 压栈根住。 */
     res->stream_fn = proxy_stream_flush;
     res->stream_data = &payload;
     res->status_code = 200;       /* 会被 handled 跳过，占位 */
