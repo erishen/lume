@@ -1089,8 +1089,8 @@ static void notify_attempt(VM *vm, Value fn, const char *id, int status) {
  * 不写客户端，由调用方换下一个候选；否则原样把状态写出去。
  * status_out 始终回填已读到的状态（连接失败为 0），retry_out 表示可换。 */
 static long relay_target(const LumeRelayTarget *t, int allow_private,
-                         long deadline, size_t max_bytes, int out_fd,
-                         VM *hook_vm, Value hook_fn, Value on_attempt,
+                         long head_deadline, long body_deadline, size_t max_bytes,
+                         int out_fd, VM *hook_vm, Value hook_fn, Value on_attempt,
                          int allow_retry, int *status_out, int *retry_out) {
     *status_out = 0;
     *retry_out = 0;
@@ -1124,7 +1124,7 @@ static long relay_target(const LumeRelayTarget *t, int allow_private,
     }
     Conn c = { -1, NULL, { 0 } };
     const char *px = effective_proxy(&u);
-    int rc = open_conn(&u, px, &c, deadline);
+    int rc = open_conn(&u, px, &c, head_deadline);
     if (rc != 0) {
         conn_close(&c);
         notify_attempt(hook_vm, on_attempt, t->id, 0);
@@ -1134,7 +1134,7 @@ static long relay_target(const LumeRelayTarget *t, int allow_private,
     sbuf req = {0};
     int brc = build_request(&req, &u, px, t->headers,
                             t->method[0] ? t->method : "GET", &req_body, NULL);
-    if (brc == 0) brc = conn_write(&c, req.p, req.len, deadline);
+    if (brc == 0) brc = conn_write(&c, req.p, req.len, head_deadline);
     free(req.p);
     if (brc != 0) {
         conn_close(&c);
@@ -1143,7 +1143,7 @@ static long relay_target(const LumeRelayTarget *t, int allow_private,
         return -5;
     }
     memset(hdr, 0, sizeof hdr);
-    int rrc = read_head(&c, hdr, sizeof hdr, &status, deadline);
+    int rrc = read_head(&c, hdr, sizeof hdr, &status, head_deadline);
     if (rrc != 0) {
         conn_close(&c);
         notify_attempt(hook_vm, on_attempt, t->id, 0);
@@ -1159,7 +1159,7 @@ static long relay_target(const LumeRelayTarget *t, int allow_private,
     }
     long hw = relay_write_head(status, hdr, out_fd);
     if (hw <= 0) { conn_close(&c); return -7; } /* 客户端断开 */
-    long sent = relay_body(&c, hdr, out_fd, deadline, hook_vm, hook_fn);
+    long sent = relay_body(&c, hdr, out_fd, body_deadline, hook_vm, hook_fn);
     conn_close(&c);
     return sent;
 }
@@ -1177,7 +1177,8 @@ long lume_http_relay(const char *url0, Obj *hdrs, const char *method,
     t.body = body;
     t.body_len = body_len;
     int status = 0, retry = 0;
-    return relay_target(&t, allow_private, now_ms() + timeout_ms, max_bytes,
+    long deadline = now_ms() + timeout_ms;
+    return relay_target(&t, allow_private, deadline, deadline, max_bytes,
                         out_fd, hook_vm, hook_fn, val_null(), 0, &status, &retry);
 }
 
@@ -1190,10 +1191,21 @@ long lume_http_relay_multi(const LumeRelayTarget *targets, int ntargets,
     if (!targets || ntargets <= 0) return -1;
     long deadline = now_ms() + timeout_ms;   /* 所有候选共享总预算 */
     for (int i = 0; i < ntargets; i++) {
+        /* 首字节前也要给后面的候选留时间：否则一个挂住的候选会耗尽总预算，
+         * 备候选根本没机会被尝试。按剩余候选均分，单次至少 2s、最多 30s
+         * （300s 的流式预算下不能让第一个候选独占 150s）；响应头一旦读到
+         * 就换成总 deadline，长流不会被这个份额截断。 */
+        long now = now_ms();
+        long remaining = deadline - now;
+        if (remaining <= 0) break;
+        long share = remaining / (long)(ntargets - i);
+        if (share < 2000) share = 2000;
+        if (share > 30000) share = 30000;
+        if (share > remaining) share = remaining;
         int status = 0, retry = 0;
-        long sent = relay_target(&targets[i], allow_private, deadline, max_bytes,
-                                 out_fd, hook_vm, hook_fn, on_attempt, 1,
-                                 &status, &retry);
+        long sent = relay_target(&targets[i], allow_private, now + share, deadline,
+                                 max_bytes, out_fd, hook_vm, hook_fn, on_attempt,
+                                 1, &status, &retry);
         if (!retry) return sent;
         if (now_ms() >= deadline) break;
     }
