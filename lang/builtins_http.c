@@ -1192,15 +1192,16 @@ long lume_http_relay_multi(const LumeRelayTarget *targets, int ntargets,
     long deadline = now_ms() + timeout_ms;   /* 所有候选共享总预算 */
     for (int i = 0; i < ntargets; i++) {
         /* 首字节前也要给后面的候选留时间：否则一个挂住的候选会耗尽总预算，
-         * 备候选根本没机会被尝试。按剩余候选均分，单次至少 2s、最多 30s
-         * （300s 的流式预算下不能让第一个候选独占 150s）；响应头一旦读到
-         * 就换成总 deadline，长流不会被这个份额截断。 */
+         * 备候选根本没机会被尝试。按剩余候选均分，单次至少 2s；只有“后面
+         * 还有候选”时才封顶 60s（生产首字节样本最大 35.8s，30s 会误杀正常
+         * 慢模型；单候选/最后候选直接拿剩余全部预算）。响应头一旦读到就换
+         * 成总 deadline，长流不会被这个份额截断。 */
         long now = now_ms();
         long remaining = deadline - now;
         if (remaining <= 0) break;
         long share = remaining / (long)(ntargets - i);
         if (share < 2000) share = 2000;
-        if (share > 30000) share = 30000;
+        if (ntargets - i > 1 && share > 60000) share = 60000;
         if (share > remaining) share = remaining;
         int status = 0, retry = 0;
         long sent = relay_target(&targets[i], allow_private, now + share, deadline,
