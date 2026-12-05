@@ -172,6 +172,12 @@ CORE_ONLY_PREFIXES = ("backend", "codegen", "llvm_", "irbuf", "fuzz_",
 # TODO.md P14. See lume-core/TODO.md P14 and this repo's TODO.md P14 mirror.
 CORE_ONLY_NAMES = {"rt.c", "server.h", "sql_guard_internal.h",
                    "builtins_spawn.c",
+                   # zlib builtins (lume-core v0.15.1): interpreter-only on
+                   # core with the LUME_ZLIB switch (Windows lane filters the
+                   # TU out). The host has no LUME_ZLIB build leg and no
+                   # unzip use case yet; re-admission needs the same switch
+                   # plus the fail-loud 64 MiB inflate cap.
+                   "builtins_zlib.c",
                    # P13 string ABI header: included only by rt.c and the
                    # native emitters/bridge (all core-only), and the host's
                    # str builtins live in host-owned builtins_str.c.

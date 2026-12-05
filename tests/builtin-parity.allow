@@ -163,6 +163,11 @@ sim_ou
 sim_portfolio
 sin
 sinh
+deflate_gzip
+deflate_raw
+inflate
+inflate_gzip
+inflate_raw
 spawn
 sql_tx_begin
 sql_tx_commit
