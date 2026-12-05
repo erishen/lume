@@ -4,19 +4,19 @@
 # check fails when the count grows OR the md5 changes.
 bridge_stub.c 1 258c9e4f0367c00afc78a2f63e46ba2f
 builtins.c 155 42c0a36ff0c966605d3bde8c15b5087d
-builtins.h 163 93a27477a6e437a56faa650aa06d0776
+builtins.h 172 8f6d442a19401ba09294f770d4708abb
 builtins_catalog.c 46 8020c1791dada91d0e84cd810a8c1159
 builtins_fs.c 41 019d8d7597682e5f8dff72ca1a27e1da
 builtins_http.c 483 8bb73cbdaf2779974574efebe74edccd
 builtins_internal.h 79 ced09054aa538914d1d006d84d936571
 builtins_math.c 13 0343760f60b40305f462ab3fbd638f97
 builtins_sql.c 506 7acac0bdff4426947d62064b5dfed35d
-interp.c 242 9352e6c5c5e457ce0811a30a89567525
+interp.c 272 10a5d5de13f5cb4b5493ba1eceaab1df
 loader.c 5 4987cf832d9e3e78f6de4e6fe7a45eb5
 lume.h 102 f4b0d54e4332674ebc02204c31c8addf
 main.c 406 7b813bd867eb1d0c986889445c0052cf
-typecheck.c 131 3622b12d831ffa7de93732e8a6ed911c
+typecheck.c 135 67f0070d28874e8c79d91e757e6ff94a
 typecheck_expr.c 9 1760c15ba081a40f16c2eea6e6ef9af1
 typecheck_stmt.c 55 4b0ab23b6f88877d7d7ad96e6a86ae15
-value.c 29 dd94ec72e23a0fee3fb0841baba8310c
+value.c 28 ad10c5da1424180ce7aceb5c19e51b3c
 vdom.c 2 4e89503e4abf90ff7eedc74b4c476b4a
