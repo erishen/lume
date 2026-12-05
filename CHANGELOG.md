@@ -6,6 +6,19 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-05
+
+### Fixed
+
+- **GC 后把已清扫的内存页归还 OS（`malloc_trim(0)`）。** glibc 把 free
+  后的 GC 堆页扣在 free list 上不还 OS，长驻 worker 的 RSS 因此单调
+  爬向 cgroup 上限，直到被 OOM 杀掉——而存活堆其实恒定（~0.8 MiB）。
+  实测 2-worker 博客：54 次文章页请求从 13.8 MiB 线性涨到 151 MiB；
+  每次 GC 收尾加一次 `malloc_trim(0)` 后同一负载稳定在 ~30 MiB 并
+  可回落。GC 每 `gc_threshold`（≤16 MiB，堆顶已在 0.15.1 的
+  88edcef 收紧）分配至多触发一次，trim 遍历开销可忽略。
+  仅 `__GLIBC__` 构建生效（musl 自带 madvise 归还，无需处理）。
+
 ## [0.15.1] - 2026-12-03
 
 ### Added
