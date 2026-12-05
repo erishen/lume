@@ -6,6 +6,22 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.3] - 2026-12-05
+
+### Added
+
+- **`fmt_cents(cents, decimals)` — 整数分金额格式化内建**（自 lume-core
+  v0.15.1 的 P20-1 手工并入 lang/）。i64 整数分进、定点小数字符串出，
+  全程不经过浮点——符号、补零、小数点拆分全在整数域完成（`printf %.2f`
+  打 `LLONG_MAX / 100.0` 会漂 2 分）；`LLONG_MIN` 的绝对值在无符号域取
+  （朴素的 `-(INT64_MIN)` 是未定义行为），i64 全域可精确格式化。语义由
+  独立 C 原型（17/17 边界）先行验证，并与 oscar-paypal-lume 手搓的
+  `money2()` 逐字节对齐后才落地。宿主侧触点：lang/builtins_str.c
+  （实现）、lang/builtins.h、lang/interp.c（分发表）、lang/typecheck.c
+  （名表 + 精确 arity）；`lang/PIN` 重钉到 lume-core `c2fd706`，
+  PIN.manifest / PIN.lag 基线同步重录。二进制冒烟 13/13（含
+  `decimals` 越界的 try() 错误通道）。
+
 ## [0.15.2] - 2026-12-05
 
 ### Fixed
