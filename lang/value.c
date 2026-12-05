@@ -1,4 +1,9 @@
 #include "lume.h"
+#include <stdio.h>
+#include <stdlib.h>
+#if defined(__GLIBC__)
+#include <malloc.h> /* malloc_trim: return swept pages to the OS */
+#endif
 
 /* Object heap (mark-sweep GC), string/map/list/function values, environments,
  * and the JSON <-> Value bridge (tool arguments come in as JSON; tool results
@@ -172,6 +177,22 @@ void gc_collect(VM *vm) {
     vm->bytes_allocated = 0;
     if (vm->gc_threshold < GC_THRESHOLD_CEILING) vm->gc_threshold *= 2;
     if (vm->gc_threshold > GC_THRESHOLD_CEILING) vm->gc_threshold = GC_THRESHOLD_CEILING;
+#if defined(__GLIBC__)
+    /* Hand swept pages back to the OS. Without this, a long-lived worker's
+     * RSS ratchets upward even though the live heap stays flat: each SSR
+     * render allocates megabytes of transient strings; after the sweep glibc
+     * parks those freed chunks on its free lists and never returns the pages
+     * (they are interleaved with live objects, so the top-of-heap trim never
+     * fires). Measured: an article page leaks ~5 MiB/request of *reclaimed*
+     * memory this way — 54 requests took a 2-worker blog container from
+     * ~30 MiB to 151 MiB RSS while the live heap stayed at ~0.8 MiB, and the
+     * growth is linear until the cgroup limit OOM-kills the worker. A single
+     * malloc_trim(0) after each collection returns the free pages; GC runs
+     * at most once per gc_threshold (≤16 MiB) of allocation, so the walk is
+     * negligible. musl has no malloc_trim and doesn't need it (its allocator
+     * madvises freed pages back on its own). */
+    malloc_trim(0);
+#endif
 }
 
 /* ---------- teardown ---------- */
