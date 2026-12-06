@@ -6,10 +6,11 @@
 
 ![CI](https://github.com/erishen/lume/actions/workflows/ci.yml/badge.svg)
 
-单二进制 **C11 后端框架**:业务逻辑写在 `.lume` 脚本里,一个 ~1.7MB 的可执行
-文件直接伺服静态站点 + JSON API + SSE 聊天 + LLM Agent 工具 + SSR 页面,自带
-原生 SQLite。没有 Node 运行时、没有 nginx、没有独立 React 后端——静态页直接
-COPY 进二进制旁,聊天走进程内 SSE,工具注册在进程内。
+单二进制 **C11 后端框架**:业务逻辑写在 `.lume` 脚本里,一个自包含可执行文件
+(linux/amd64 静态二进制约 12.5MB,release 包 5.0MB)直接伺服静态站点 + JSON
+API + SSE 聊天 + LLM Agent 工具 + SSR 页面,自带原生 SQLite。没有 Node 运行
+时、没有 nginx、没有独立 React 后端——静态页直接 COPY 进二进制旁,聊天走进
+程内 SSE,工具注册在进程内。
 
 > ℹ️ 与 [lumeland/lume](https://github.com/lumeland/lume)(Deno 静态站点生成器)
 > 及 [lume/lume](https://github.com/lume/lume)(CSS3D/WebGL UI 工具包)**无关联**
@@ -67,9 +68,9 @@ make clean        # 删 build/ 与 bin/
 |---|---|
 | 自包含、零动态依赖 | release tarball 是**静态链接**(`-static -Wl,--gc-sections`),丢进 `scratch`/`alpine` 就能跑——见「容器」 |
 | 这个二进制里的能力 | `make test`——C 单测 + 工具派发 + **真实 HTTP/SSE** + GC 压力(e2e 那条腿 `tests/run_all.sh` 会起真服务器跑) |
-| 生产部署里的体积 | `https://lume-crm.erishen.cn` 是已上线实例;"< 20 MB"以 release tarball(二进制 + `www/` + `examples/` + `docs/`)为准 |
+| 生产部署里的体积 | `https://lume-crm.erishen.cn` 是已上线实例;全部 release 资产(4 平台 × 动态/静态共 8 个包)合计远低于 20 MB |
 
-> 本机 dev 构建很小(`bin/lume` 约 0.4 MB,动态、带 `-g`)。简历里的 ~1.7 MB 指**静态 release 二进制**——用 tag 构建(`.github/workflows/release.yml`)或静态链接复现,再对照 release tarball / `lume-crm`。
+> 体积均按 release 资产实测,不是本机 dev 构建(`bin/lume` 约 0.6 MB,动态、带 `-g`)。对照 v0.15.3:`lume-linux-x64-static.tar.gz` 5.0 MB(仅二进制 + `install.sh`),包内二进制约 12.5 MB 未 strip(`strip` 后 10.0 MB);`lume-linux-x64.tar.gz` 1.3 MB(二进制 + `www/` + `examples/` + `docs/`,动态链接);`lume-darwin-arm64.tar.gz` 0.8 MB(macOS 不支持静态链接)。用 tag 构建(`.github/workflows/release.yml`)复现。
 
 依赖:编译器(cc)、`node` + `pnpm`(只用于 `make ui` 打前端产物)。前端源码在
 `frontend/src/`,产物进 `www/`——`www/` 里的 `*.js` / `*.css` 是构建产物

@@ -7,8 +7,9 @@
 ![CI](https://github.com/erishen/lume/actions/workflows/ci.yml/badge.svg)
 
 A single-binary **C11 backend framework**: business logic lives in `.lume`
-scripts, and one ~1.7 MB executable serves static sites + JSON APIs + SSE
-chat + LLM agent tools + SSR pages with native SQLite. No Node runtime, no
+scripts, and one self-contained executable (12.5 MB static binary, 5.0 MB
+release tarball on linux/amd64) serves static sites + JSON APIs + SSE chat +
+LLM agent tools + SSR pages with native SQLite. No Node runtime, no
 nginx, no separate React backend — static pages are copied straight beside
 the binary, chat runs in-process SSE, tools are registered in-process.
 
@@ -86,12 +87,15 @@ runtime, no nginx, no separate backend. How to check it:
 |---|---|
 | One self-contained binary, zero dynamic deps | release tarball is **statically linked** (`-static -Wl,--gc-sections`); drop it on `scratch`/`alpine` and it runs — see `Containers` |
 | Feature set in that binary | `make test` — C unit + tool dispatch + **real HTTP/SSE** + GC stress (the e2e leg `tests/run_all.sh` exercises the live server) |
-| Deployed size in production | `https://lume-crm.erishen.cn` — a live deployment; the release tarball (binary + `www/` + `examples/` + `docs/`) is the reference for the "< 20 MB" figure |
+| Deployed size in production | `https://lume-crm.erishen.cn` — a live deployment; every release asset (8 tarballs, 4 platforms × dynamic/static) sums to well under 20 MB |
 
-> The dev build on this machine is small (`bin/lume` ~0.4 MB, dynamic, `-g`).
-> The ~1.7 MB figure in the resume refers to the **static release binary** —
-> reproduce it via a tag build (`.github/workflows/release.yml`) or a
-> static link, then compare against the release tarball / `lume-crm`.
+> Sizes are release assets, not the dev build (`bin/lume` is ~0.6 MB, dynamic,
+> `-g`). Measured against v0.15.3: `lume-linux-x64-static.tar.gz` is 5.0 MB
+> (binary + `install.sh` only) and the binary inside it is 12.5 MB unstripped
+> (10.0 MB after `strip`); `lume-linux-x64.tar.gz` is 1.3 MB (binary +
+> `www/` + `examples/` + `docs/`, dynamically linked); `lume-darwin-arm64.tar.gz`
+> is 0.8 MB, since macOS cannot statically link. Reproduce via a tag build
+> (`.github/workflows/release.yml`).
 
 Dependencies: a C compiler (`cc`), plus `node` + `pnpm` (only for `make ui`
 which builds the frontend). Frontend source lives in `frontend/src/`, output
