@@ -963,8 +963,10 @@ static long stream_write_chunk(VM *vm, Value fn, int out_fd,
 
 /* 按 Content-Length / chunked / EOF 逐块读上游 body 并 write(out_fd)。 */
 static long relay_body(Conn *c, const char *hdr, int out_fd, long deadline,
-                       VM *hook_vm, Value hook_fn) {
+                       VM *hook_vm, Value hook_fn, int *failed, int *client_gone) {
     long sent = 0;
+    *failed = 0;
+    *client_gone = 0;
     const char *cl = strstr(hdr, "Content-Length:");
     if (cl) {
         cl += strlen("Content-Length:");
@@ -976,9 +978,12 @@ static long relay_body(Conn *c, const char *hdr, int out_fd, long deadline,
             while (remaining > 0) {
                 size_t chunk = remaining < sizeof buf ? remaining : sizeof buf;
                 size_t got = 0;
-                if (conn_read_exact(c, buf, chunk, &got, deadline) != 0 || got == 0) break;
+                if (conn_read_exact(c, buf, chunk, &got, deadline) != 0 || got == 0) {
+                    *failed = 1;   /* 上游提前 EOF / 超时，Content-Length 未读满 */
+                    break;
+                }
                 long w = stream_write_chunk(hook_vm, hook_fn, out_fd, buf, got);
-                if (w <= 0) break; /* 客户端断开 / DSL 出错 */
+                if (w <= 0) { *client_gone = 1; break; } /* 客户端断开 / DSL 出错 */
                 sent += w;
                 remaining -= got;
             }
@@ -1000,14 +1005,18 @@ static long relay_body(Conn *c, const char *hdr, int out_fd, long deadline,
             char *chunk = malloc((size_t)len);
             if (!chunk) return sent;
             size_t g = 0;
-            if (conn_read_exact(c, chunk, (size_t)len, &g, deadline) == 0 && g > 0) {
-                long w = stream_write_chunk(hook_vm, hook_fn, out_fd, chunk, g);
-                if (w > 0) sent += w;
-                else { free(chunk); return sent; } /* 客户端断开 / DSL 出错 */
+            int rrc = conn_read_exact(c, chunk, (size_t)len, &g, deadline);
+            if (rrc != 0 || g != (size_t)len) {
+                free(chunk); *failed = 1; return sent; /* 上游断流/短块 */
             }
+            long w = stream_write_chunk(hook_vm, hook_fn, out_fd, chunk, g);
+            if (w <= 0) { free(chunk); *client_gone = 1; return sent; }
+            sent += w;
             free(chunk);
             char crlf[2]; size_t g2 = 0;
-            conn_read_exact(c, crlf, 2, &g2, deadline); /* 吃掉块尾 CRLF */
+            if (conn_read_exact(c, crlf, 2, &g2, deadline) != 0 || g2 != 2) {
+                *failed = 1; return sent;
+            }
         }
     }
     /* 无 Content-Length：读到 EOF（Connection: close 的常规响应）。 */
@@ -1015,9 +1024,10 @@ static long relay_body(Conn *c, const char *hdr, int out_fd, long deadline,
     for (;;) {
         size_t g = 0;
         int r = conn_read_some(c, buf, sizeof buf, &g, deadline);
-        if (r != 0 || g == 0) return sent;
+        if (r != 0) { *failed = 1; return sent; } /* 超时/读错误，不是正常 EOF */
+        if (g == 0) return sent;                  /* 无长度响应的正常 EOF */
         long w = stream_write_chunk(hook_vm, hook_fn, out_fd, buf, g);
-        if (w <= 0) return sent;
+        if (w <= 0) { *client_gone = 1; return sent; }
         sent += w;
     }
 }
@@ -1059,6 +1069,27 @@ static long relay_write_head(int status, const char *hdr, int out_fd) {
         status, reason, ctype);
     if (hn <= 0 || (size_t)hn >= sizeof head) return 0;
     return write(out_fd, head, (size_t)hn) == hn ? (long)hn : 0;
+}
+
+/* 响应头是否 SSE：只有 SSE 才能在已写出的响应体后面补一个合法错误帧。
+ * 非 SSE（JSON/二进制）一旦写出就不能再追加结构，只能直接断开。 */
+static int relay_is_sse(const char *hdr) {
+    const char *ct = strstr(hdr, "Content-Type:");
+    if (!ct) return 0;
+    ct += strlen("Content-Type:");
+    while (*ct == ' ' || *ct == '\t') ct++;
+    return strstr(ct, "text/event-stream") != NULL;
+}
+
+/* 上游在响应头之后断流/超时：补一个 OpenAI 兼容的 data 错误帧，避免客户端
+ * 只看到半截回答却不知道发生了错误。只写一次，失败也不影响关闭连接。 */
+static void relay_write_stream_error(const char *hdr, int out_fd) {
+    if (!relay_is_sse(hdr)) return;
+    static const char err[] =
+        "data: {\"error\":{\"message\":\"upstream stream interrupted\","
+        "\"type\":\"upstream_stream_error\",\"code\":\"upstream_interrupted\"}}\n\n";
+    ssize_t wr = write(out_fd, err, sizeof err - 1);
+    (void)wr;
 }
 
 /* 上游状态是否值得换下一个候选重试。只在**还没向客户端写响应头**时使用：
@@ -1159,8 +1190,16 @@ static long relay_target(const LumeRelayTarget *t, int allow_private,
     }
     long hw = relay_write_head(status, hdr, out_fd);
     if (hw <= 0) { conn_close(&c); return -7; } /* 客户端断开 */
-    long sent = relay_body(&c, hdr, out_fd, body_deadline, hook_vm, hook_fn);
+    int body_failed = 0, client_gone = 0;
+    long sent = relay_body(&c, hdr, out_fd, body_deadline, hook_vm, hook_fn,
+                           &body_failed, &client_gone);
     conn_close(&c);
+    if (body_failed && !client_gone) {
+        relay_write_stream_error(hdr, out_fd);
+        /* 响应头已写出，但上游 body 中途失败：补记一次失败，让坏 provider
+         * 在后续请求里进入冷却。客户端主动断开的不能算上游失败。 */
+        notify_attempt(hook_vm, on_attempt, t->id, 0);
+    }
     return sent;
 }
 
