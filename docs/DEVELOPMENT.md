@@ -296,6 +296,17 @@ struct（`tool_param_struct`，把 `int`/`float`/`string`/`bool` 关键字或字
    `res->handled`（那个标志会跳过响应序列化，只用于自流式 handler）。
 8. **AST/Type 生命周期 = 进程**：一次性解析，永不 free（worker 共享不可变
    树）；可直接借用 AST 里的 `Type** param_types` 数组（typecheck.c 就是这么做的）。
+9. **OOM 是致命的，不是错误值**：`gc_alloc` / `gc_strdup` / `make_string`
+   及所有 `make_*` 构造器遇到分配失败或尺寸溢出时统一调 `vm_oom()`
+   （`interp.c`，打印诊断 + `exit(1)`），**不返回 null**。
+   `try()` 接不住 OOM——半初始化的 VM 比干净退出更糟。
+   因此源码里 86 处 `AS_OBJ(make_map(...))` / `AS_OBJ(make_list(...))`
+   形式的调用点不需要判空：构造器在返回时一定给了有效对象。
+   ⚠️ 新增分配路径时别引入「失败返回 `val_null()`」的降级分支——
+   `val_obj(NULL)` 带 VAL_OBJ 标签，`IS_OBJ(v)` 为真、`v == null` 为假，
+   第一个解引用就崩，而且能骗过调用方的判空。
+   （hand-merged from lume-core；宿主树的 `gc_strdup` 仍保留特有的
+   `bytes_allocated += n + 1` 计数，与 core 不同。）
 
 ---
 

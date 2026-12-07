@@ -830,6 +830,11 @@ void vm_push(VM *vm, Value v);
 Value vm_pop(VM *vm);
 Value vm_peek(VM *vm, int depth);
 void vm_set_error(VM *vm, const char *fmt, ...);
+/* OOM is fatal by policy. Every value constructor promises a non-null result
+ * on success; allocation failure prints a diagnostic and exits(1) here, so
+ * try() cannot swallow it and no caller has to null-check the 86 make_* sites.
+ * Hand-merged from lume-core — keep the contract in sync with core's lume.h. */
+void vm_oom(const char *where);
 
 /* value.c — format a double with the shortest round-trip representation
  * (Go strconv 'g' -1 / json.Marshal semantics). %g keeps 6 significant
