@@ -6,6 +6,26 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **README 的体积口径改按 release 资产实测**，弃用「~1.7 MB executable」
+  这个无出处、也无法复现的数字。对照 v0.15.3 的 GitHub release：
+  `lume-linux-x64-static.tar.gz` 5.04 MB（仅 `bin/lume` + `install.sh`，
+  不含 `www` / `examples`），包内二进制 12.5 MB 未 strip（`strip` 后
+  10.0 MB，仍零动态依赖）；完整包 `lume-linux-x64.tar.gz` 1.31 MB
+  （二进制 + `www` + `examples` + `docs`，动态链接）；
+  `lume-darwin-arm64.tar.gz` 0.77 MB（macOS 起不了静态链接）；本机 dev
+  `bin/lume` 0.6 MB（动态、带 `-g`）。「< 20 MB」原写成单个 tarball 的口径，
+  现改为四平台 × 动态/静态共 8 个发布物合计。
+
+### Fixed
+
+- **smoke-test 拼接 SSE 聊天增量时先剔除 `id: <seq>` 行**（agent-httpd 子模块
+  重钉到 `3b38996`）。可恢复重连让每个事件都带 `id:` 行，flatten 后正文被
+  id 切断（`C ` id `demo ` id `engine`），demo 引擎校验、开场 note、UTF-8
+  回环三处全部读成 0；同时把「note 先于首个 delta」的断言从「第 2 行」改成
+  按事件顺序判断。此前 `make test` 的 full-chain 冒烟就是在这两处误判。
+
 ## [0.15.3] - 2026-12-05
 
 ### Added
