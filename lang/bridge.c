@@ -401,6 +401,20 @@ static bool envelope_headers(VM *vm, Obj *m, HttpResponse *res) {
             vm_set_error(vm, "route header '%s' value must not contain CR/LF", name);
             return false;
         }
+        /* P3-1: fail closed on bytes that are not legal in an HTTP field
+         * value. C copies UTF-8 verbatim onto the wire, so a Chinese notice
+         * would silently produce an invalid field (and, worse, after the
+         * handler may already have written a row). Allow HTAB / SP / VCHAR
+         * only — no obs-text, no control bytes. Do not strip or replace: a
+         * handler that needs human-readable text puts it in `body`.
+         * Checked here, before a single byte is appended to extra_headers. */
+        for (const unsigned char *p = (const unsigned char *)value; *p; p++) {
+            if (*p == '\t' || (*p >= 0x20 && *p <= 0x7e)) continue;
+            vm_set_error(vm, "route header '%s' value has a non-ASCII or "
+                             "control byte (use body for human-readable text)",
+                         name);
+            return false;
+        }
         size_t nl = strlen(name), vl = strlen(value);
         if (used + nl + vl + 4 > sizeof(res->extra_headers)) {
             vm_set_error(vm, "route headers exceed the %d-byte response budget",
