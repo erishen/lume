@@ -37,6 +37,9 @@ printf '%s\n' \
   'main();' > "$TMP/ok.lume"
 
 OUT=$("$BIN" "$TMP/ok.lume" 2>/dev/null)
+# Windows builds run stdout in text mode: \n arrives as \r\n under MSYS2.
+# Normalize before comparing (no-op on POSIX lanes).
+OUT=$(printf '%s' "$OUT" | tr -d '\r')
 [ "$OUT" = "3
 three
 17" ] || {
