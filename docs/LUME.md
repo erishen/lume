@@ -159,6 +159,16 @@ return { type: "text/html", cache_control: "no-store", body: html };
 值超过 64 字符会被截断(切不准的缓存策略比没有更坏)。它只在信封里认,
 普通 map(不带 `body`)当 JSON 载荷返回时无效。。
 
+**`headers` —— 只放 ASCII 机器标记,人类可读文本放 `body`。** 信封可用
+`headers: { "X-...": "..." }` 增加响应头(同名时覆盖框架默认的安全头)。
+键必须是 HTTP token;值只允许 HTAB / 空格 / 可见 ASCII(`0x20`–`0x7e`)——
+中文通知、隐私提示等非 ASCII 字节会被 bridge 在写入任何头字节**之前**
+拒绝,handler 返回 500(`Lume handler error`),不会把非法字段值送上线,
+也不会静默剥离。HTTP 头不是 UI:要给用户看的话放进 `body`,头里只留
+机器可读标记,例如
+`headers: { "X-Data-Protection": "consent-required; pii-encrypted" }`。
+`make check` 的 `header-byte-gate` 用真服务器验证这两种写法。
+
 **`proxy_stream`** —— 把上游 HTTP 响应**流式**透传给客户端(真流式:读一块
 写一块,不缓冲整响应)。信封带这个键时,handler 声明目标即可,stream_fn 连
 上游、逐块转发到 `client_fd`。适合 SSE/大文件/长响应:
@@ -311,6 +321,11 @@ print(greeting(u));
   处理函数通常就不标。
 - 类型关键字(`type/int/float/string/bool/Result`)在表达式里仍是普通
   标识符,所以 `int("42")` 可用,map 的 `type` 字段名也合法。
+- **匿名 map 可渐进加字段**:`let m = { a: 1 }; m.b = 2;` 合法,新字段会加进
+  map 的静态形状,后续 `m.b` 可读;适合逐字段拼请求体。形状增长是全局的:
+  在 `if`/`while` 分支内给外层 map 加字段,分支退出后同样可读。具名 struct
+  (`type P = {...}`) 仍是封闭字段表,`p.typo = 1` 会报
+  `type has no field 'typo'`(拼写检查不放松)。
 
 ### 变量与函数
 
@@ -422,6 +437,9 @@ print(lib.internal_note); // 类型错误:module 'lib' has no export 'internal_n
 - **循环 import 会报错**(`circular import: ... imports itself`),不会死循环。
 - **`--check` 与执行走同一条加载链**:`lume --check app.lume` 会递归检查全部
   依赖模块,但不执行。
+- `--check` 会静态扫描入口脚本顶层:若声明了 `route`/`server`/`tool`/`verbs`
+  等服务端入口却无顶层 `run()` 调用,在 stderr 打印 warning(P20-3)。warning
+  不改退出码(仍是 0),只声明路由供 importer 使用的库文件照常通过。
 - 模块顶层就是普通程序顶层,照样可以注册 `route` / `tool` / `server`;
   入口模块的顶层就是整个程序。
 

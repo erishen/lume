@@ -339,8 +339,25 @@ else
 HTTP_UNAVAILABLE_GATE :=
 endif
 
-check: all crypt-test $(HTTP_UNAVAILABLE_GATE)
+# P3-1: real-server regression for the DSL envelope header-value policy.
+# Windows has no agent-httpd bridge (LUME_HAS_HTTP=0 / bridge_stub.c), so the
+# gate only applies to POSIX builds that actually link lang/bridge.c.
+HEADER_BYTE_GATE :=
+ifeq ($(strip $(IS_WINDOWS)),)
+HEADER_BYTE_GATE := header-byte-gate
+endif
+
+check: all crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) progressive-map-gate
 	@for f in $(EXAMPLES); do ./$(TARGET) --check $$f || exit 1; done
+
+# P20-5: progressive map construction (checker + interpreter), host mirror of
+# core's three-emitter native-consistency coverage.
+progressive-map-gate: all
+	@sh tests/progressive-map-gate.sh
+
+# P3-1: DSL response header bytes must be HTTP field-value safe.
+header-byte-gate: all
+	@sh tests/header-byte-gate.sh
 
 # Windows lane regression for the host mirror of the 2026-11-09 diagnostic
 # fix: the five HTTP verbs must fail clearly, and the P17 SSE names must stay
