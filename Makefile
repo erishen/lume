@@ -611,12 +611,30 @@ run: all
 # www/chunk-*.js (React), plus frontend/src/*.css -> www/*.css (Tailwind),
 # all into the docroot.
 # Dependencies are managed with pnpm (frontend/pnpm-lock.yaml).
-ui:
-	@cd frontend && { [ -d node_modules ] || pnpm install; } && pnpm run build && pnpm run build:items
+#
+# pnpm is not assumed to be on PATH. Two reasons it used to matter: `make test`
+# depends on `ui` (it asserts the built bundle carries the React marker), so one
+# missing frontend package manager took the whole C test suite down; and the
+# lockfile's scripts chain into themselves (`build`: `pnpm run typecheck && ...`),
+# so even `corepack pnpm run build` fails on the nested `pnpm run`. Hence a
+# wrapper on PATH rather than a prefix on one command: corepack reads the pinned
+# version from frontend/package.json, nothing is installed globally, and no shim
+# survives in the user's PATH. build/ is gitignored and `make clean` drops it.
+UI_BIN  := $(CURDIR)/build/pnpm-bin
+UI_PATH  = PATH="$(UI_BIN):$$PATH"
+
+# Written in the recipe, not a variable: `#` starts a comment inside a make
+# variable assignment, so a shebang kept in one gets truncated and the recipe
+# dies with an unbalanced quote.
+pnpm-shim:
+	@command -v pnpm >/dev/null 2>&1 || { mkdir -p $(UI_BIN) && printf '#!/bin/sh\nexec corepack pnpm "$$@"\n' > $(UI_BIN)/pnpm && chmod +x $(UI_BIN)/pnpm; }
+
+ui: pnpm-shim
+	@cd frontend && { [ -d node_modules ] || $(UI_PATH) pnpm install; } && $(UI_PATH) pnpm run build && $(UI_PATH) pnpm run build:items
 
 # Only the hello example's assets (frontend/src/hello/items.tsx|items.css -> www/hello/items.*).
-ui-items:
-	@cd frontend && { [ -d node_modules ] || pnpm install; } && pnpm run build:items
+ui-items: pnpm-shim
+	@cd frontend && { [ -d node_modules ] || $(UI_PATH) pnpm install; } && $(UI_PATH) pnpm run build:items
 
 # Package the VS Code syntax-highlighting extension (editor/lume-vscode) into a
 # redistributable lume-<version>.vsix (lands in editor/lume-vscode/).
@@ -808,7 +826,7 @@ asan: $(ASAN_TARGET) tests/smoke-bin-asan tests/tools-bin-asan tests/warmup-leak
 	@$(MAKE) warmup-leakcheck || exit 1
 	@echo "ok   ASan/UBSan all passed"
 
-.PHONY: all check dump dev dev-minimal invest invest-watch demo-sqlite demo-sqlite-watch query-demo query-demo-watch modules modules-watch modules-ui modules-ui-watch abac abac-watch react-ssr react-ssr-watch hub hub-watch run ui ui-items vsix image image-push test clean asan warmup-leakcheck sync-lang sync-lang-force check-sync check-parity check-version check-baseline treecheck deepcheck privacycheck privacy-audit crypt-test http-unavailable-gate
+.PHONY: all check dump dev dev-minimal invest invest-watch demo-sqlite demo-sqlite-watch query-demo query-demo-watch modules modules-watch modules-ui modules-ui-watch abac abac-watch react-ssr react-ssr-watch hub hub-watch run ui ui-items vsix image image-push test clean asan warmup-leakcheck sync-lang sync-lang-force check-sync check-parity check-version check-baseline treecheck deepcheck privacycheck privacy-audit pnpm-shim crypt-test http-unavailable-gate
 # lang/ is a pinned copy of the lume-core language tree (see lang/PIN).
 # Bump the pin with `make sync-lang`; watch for drift with `make check-sync`.
 # Files listed as host_owned in lang/PIN are never overwritten.
