@@ -59,6 +59,21 @@ All notable changes to Lume are documented here. The format follows
 
 ### Fixed
 
+- **`make test` 不再因为机器上没装 pnpm 而全线失败。** `test` 依赖 `ui`（要断言
+  产物里有 React 标记），而 `ui` 直接在 recipe 里调 `pnpm`，于是缺 pnpm 的机器
+  连 177 项与前端无关的 C 检查一起挂掉（`/bin/sh: pnpm: command not found`）。
+  本机登录 shell 正是这个状态。corepack 自带 package.json 里钉住的版本，但只能
+  覆盖最外层那一次调用 —— `build` 脚本自己是 `pnpm run typecheck && …`，嵌套调用
+  又在 PATH 里找 `pnpm`。
+
+  现在 `ui` / `ui-items` 依赖 `pnpm-shim`：pnpm 缺失时往被忽略的 `build/` 里写一个
+  单行 wrapper（`exec corepack pnpm "$@"`），只对它自己的调用生效。不装全局包，
+  构建完不留痕迹，`make clean` 随 `build/` 一起清掉；PATH 里有 pnpm 时该目标什么
+  都不做。wrapper 写在 recipe 里而不是变量里 —— make 变量赋值里的 `#` 起注释作用，
+  shebang 存进去会被截断，recipe 报引号不配对。
+
+  验证：`make test` 首次在本机跑完全程 —— 177 ok、0 FAIL、"all tests passed"。
+
 - **smoke-test 拼接 SSE 聊天增量时先剔除 `id: <seq>` 行**（agent-httpd 子模块
   重钉到 `3b38996`）。可恢复重连让每个事件都带 `id:` 行，flatten 后正文被
   id 切断（`C ` id `demo ` id `engine`），demo 引擎校验、开场 note、UTF-8
