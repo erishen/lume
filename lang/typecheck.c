@@ -445,6 +445,7 @@ const char *const LUME_BUILTIN_NAMES[] = {
     "replace", /* string builtins (2026-09-27) */
     "upper", "lower", "capitalize", "trim", "contains", "split", "join",
     "substr", /* string tools (2026-10-08, P4a codegen) */
+    "url_encode", /* RFC3986 percent-encode (2026-12-12, sitemap/canonical 规范化) */
     "fmt_cents", /* integer cents -> fixed-decimal string (P20-1, 2026-12-05) */
     "crypt_sha512", /* sha512 crypt hash (2026-09-29) */
     "sha256", "hmac_sha256", /* message digests, hex out (2026-10-15, payment signing) */
@@ -548,6 +549,7 @@ static const BuiltinSig LUME_BUILTIN_SIG[] = {
     {"skew",1,1}, {"kurtosis",1,1}, {"kelly_fraction",1,1},
     {"floor",1,1}, {"ceil",1,1}, {"round",1,1},
     {"strftime",2,2}, {"replace",3,3}, {"put",3,3},
+    {"url_encode",1,1}, /* RFC3986 percent-encode (2026-12-12) */
     /* bounded optional upper (runtime: argc > max rejected) */
     {"sql_query",1,3}, {"sql_write",1,3},
     /* variadic / optional (runtime: argc < min rejected, extra args accepted) */
