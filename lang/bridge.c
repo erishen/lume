@@ -163,6 +163,15 @@ static Value request_to_value(VM *vm, const HttpRequest *req, const char *label)
     map_set(vm, m, "user_agent",
             req->user_agent[0] ? make_string_cstr(vm, req->user_agent)
                                : val_null());
+    /* Accept-Encoding has a dedicated parser field (http_parse.c writes it;
+     * like User-Agent it is NOT captured in extra_headers, so without this
+     * the DSL cannot see it). Expose it so scripts can negotiate content
+     * encoding — e.g. serve a pre-compressed .gz sibling only when the
+     * client actually accepts gzip, falling back to the raw file otherwise.
+     * Empty -> null, matching the other optional header fields above. */
+    map_set(vm, m, "accept_encoding",
+            req->accept_encoding[0]
+              ? make_string_cstr(vm, req->accept_encoding) : val_null());
     /* Body bytes are not C-string data: a multipart file part may contain
      * NUL. agent-httpd NUL-terminates req->body, but req->content_length is
      * the exact byte count (declared length for CL bodies, decoded length
