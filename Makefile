@@ -347,8 +347,22 @@ ifeq ($(strip $(IS_WINDOWS)),)
 HEADER_BYTE_GATE := header-byte-gate
 endif
 
-check: all crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) progressive-map-gate
+check: all lint crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) progressive-map-gate
 	@for f in $(EXAMPLES); do ./$(TARGET) --check $$f || exit 1; done
+
+# Same bar lume-core's `make check` has held since 2026-12: -Wshadow and
+# -Wstrict-prototypes on top of -Wall -Wextra, -Werror so the count cannot grow
+# silently, and -fsyntax-only so this is a few seconds rather than a second
+# build. The host's lang/ files are host-owned (they diverge from core by
+# thousands of lines), so core's lint never covered them -- only the compiler's
+# default warnings during the build did, and a warning that scrolls past a -j8
+# build is a warning nobody fixes. Nothing needed fixing when this landed: the
+# tree was already at 0 findings under these flags.
+LINT_FLAGS := -Wall -Wextra -Wshadow -Wstrict-prototypes -Wno-unused-parameter -Werror
+
+lint:
+	@echo "==> lint $(words $(SRCS)) source file(s)"
+	@$(CC) $(CFLAGS) $(LINT_FLAGS) $(SRCS) -fsyntax-only
 
 # P20-5: progressive map construction (checker + interpreter), host mirror of
 # core's three-emitter native-consistency coverage.
@@ -826,7 +840,7 @@ asan: $(ASAN_TARGET) tests/smoke-bin-asan tests/tools-bin-asan tests/warmup-leak
 	@$(MAKE) warmup-leakcheck || exit 1
 	@echo "ok   ASan/UBSan all passed"
 
-.PHONY: all check dump dev dev-minimal invest invest-watch demo-sqlite demo-sqlite-watch query-demo query-demo-watch modules modules-watch modules-ui modules-ui-watch abac abac-watch react-ssr react-ssr-watch hub hub-watch run ui ui-items vsix image image-push test clean asan warmup-leakcheck sync-lang sync-lang-force check-sync check-parity check-version check-baseline treecheck deepcheck privacycheck privacy-audit pnpm-shim crypt-test http-unavailable-gate
+.PHONY: all check dump dev dev-minimal invest invest-watch demo-sqlite demo-sqlite-watch query-demo query-demo-watch modules modules-watch modules-ui modules-ui-watch abac abac-watch react-ssr react-ssr-watch hub hub-watch run ui ui-items vsix image image-push test clean asan warmup-leakcheck sync-lang sync-lang-force check-sync check-parity check-version check-baseline treecheck deepcheck privacycheck privacy-audit pnpm-shim crypt-test lint http-unavailable-gate
 # lang/ is a pinned copy of the lume-core language tree (see lang/PIN).
 # Bump the pin with `make sync-lang`; watch for drift with `make check-sync`.
 # Files listed as host_owned in lang/PIN are never overwritten.

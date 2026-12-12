@@ -227,3 +227,10 @@ jobs:
       - name: "Re-generate semantic baseline with lume-core"
         working-directory: lume
         run: make check-baseline
+      # The host's lang/ files are host-owned, so lume-core's lint never sees
+      # them: without this leg the only warning gate on them was the compiler's
+      # default output scrolling past a -j8 build. Syntax-only, ~1s, and it
+      # needs the submodule headers the checkout above already provides.
+      - name: "Lint the host sources (-Wshadow, -Wstrict-prototypes, -Werror)"
+        working-directory: lume
+        run: make lint
