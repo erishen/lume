@@ -1236,7 +1236,18 @@ mingw cross-compiler, but that gap is now covered by CI.
 
 ## CW2 (filed 2026-11-24) — agent-httpd gitlink vs canonical tree divergence
 
-Host gitlink is `agent-httpd@5511d0d`, matching the nested
+**Superseded 2026-12-12** — kept for the reasoning, not as an open item.
+The bump this section deferred (worker pool + event streaming) was taken
+deliberately later, in `007e72a` ("update agent-httpd submodule to P3
+closure commit", `e118c09`) and `f296795` (after the history rewrite), each
+with `make check` / `make test` green. The gitlink then moved to
+`cef06f2` — the `v0.13.0` tag commit — which differs from `e118c09` by
+documentation and CI only (`CHANGELOG.md`, `.github/workflows/release.yml`),
+so no rebuild semantics changed. The rule survives the resolution: do not
+move this gitlink for a behavioural bump without a full `make check` /
+`make test` pass.
+
+Host gitlink was `agent-httpd@5511d0d`, matching the nested
 `work/lume/lume/agent-httpd` HEAD (`5511d0d`, clean, on origin/main).
 The separate canonical tree `work/lume/agent-httpd` has moved on to
 `403fe38` (commits `bd22330` grow-workers-on-demand, `16e5c9e`

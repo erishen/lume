@@ -87,15 +87,17 @@ runtime, no nginx, no separate backend. How to check it:
 |---|---|
 | One self-contained binary, zero dynamic deps | release tarball is **statically linked** (`-static -Wl,--gc-sections`); drop it on `scratch`/`alpine` and it runs — see `Containers` |
 | Feature set in that binary | `make test` — C unit + tool dispatch + **real HTTP/SSE** + GC stress (the e2e leg `tests/run_all.sh` exercises the live server) |
-| Deployed size in production | `https://lume-crm.erishen.cn` — a live deployment; every release asset (8 tarballs, 4 platforms × dynamic/static) sums to well under 20 MB |
+| Deployed size in production | `https://lume-crm.erishen.cn` — a live deployment; every release asset (6 tarballs: 4 Linux dynamic+static, 2 macOS dynamic only) sums to about 13.8 MB |
 
 > Sizes are release assets, not the dev build (`bin/lume` is ~0.6 MB, dynamic,
-> `-g`). Measured against v0.15.3: `lume-linux-x64-static.tar.gz` is 5.0 MB
-> (binary + `install.sh` only) and the binary inside it is 12.5 MB unstripped
-> (10.0 MB after `strip`); `lume-linux-x64.tar.gz` is 1.3 MB (binary +
-> `www/` + `examples/` + `docs/`, dynamically linked); `lume-darwin-arm64.tar.gz`
-> is 0.8 MB, since macOS cannot statically link. Reproduce via a tag build
-> (`.github/workflows/release.yml`).
+> `-g`). Measured against v0.16.0's GitHub release: `lume-linux-x64-static.tar.gz`
+> is 5.3 MB (the static binary plus `install.sh`) and `lume-linux-x64.tar.gz` is
+> 1.4 MB (dynamic binary + `www/` + `examples/` + `docs/`); `lume-darwin-arm64.tar.gz`
+> is 0.8 MB and `lume-linux-arm64-static.tar.gz` 4.1 MB — macOS cannot statically
+> link, so the two darwin assets are dynamic only and there is no
+> `darwin-*-static` tarball to count. Reproduce via a tag build
+> (`.github/workflows/release.yml`), or read the sizes off
+> `gh release view v0.16.0 --json assets`.
 
 Dependencies: a C compiler (`cc`), plus `node` + `pnpm` (only for `make ui`
 which builds the frontend). Frontend source lives in `frontend/src/`, output

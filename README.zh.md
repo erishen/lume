@@ -68,9 +68,9 @@ make clean        # 删 build/ 与 bin/
 |---|---|
 | 自包含、零动态依赖 | release tarball 是**静态链接**(`-static -Wl,--gc-sections`),丢进 `scratch`/`alpine` 就能跑——见「容器」 |
 | 这个二进制里的能力 | `make test`——C 单测 + 工具派发 + **真实 HTTP/SSE** + GC 压力(e2e 那条腿 `tests/run_all.sh` 会起真服务器跑) |
-| 生产部署里的体积 | `https://lume-crm.erishen.cn` 是已上线实例;全部 release 资产(4 平台 × 动态/静态共 8 个包)合计远低于 20 MB |
+| 生产部署里的体积 | `https://lume-crm.erishen.cn` 是已上线实例;全部 release 资产(6 个包:Linux 4 个动态/静态,macOS 2 个仅动态)合计约 13.8 MB |
 
-> 体积均按 release 资产实测,不是本机 dev 构建(`bin/lume` 约 0.6 MB,动态、带 `-g`)。对照 v0.15.3:`lume-linux-x64-static.tar.gz` 5.0 MB(仅二进制 + `install.sh`),包内二进制约 12.5 MB 未 strip(`strip` 后 10.0 MB);`lume-linux-x64.tar.gz` 1.3 MB(二进制 + `www/` + `examples/` + `docs/`,动态链接);`lume-darwin-arm64.tar.gz` 0.8 MB(macOS 不支持静态链接)。用 tag 构建(`.github/workflows/release.yml`)复现。
+> 体积均按 release 资产实测,不是本机 dev 构建(`bin/lume` 约 0.6 MB,动态、带 `-g`)。对照 v0.16.0 的 GitHub release:`lume-linux-x64-static.tar.gz` 5.3 MB(静态二进制 + `install.sh`)、`lume-linux-arm64-static.tar.gz` 4.1 MB;`lume-linux-x64.tar.gz` 1.4 MB(动态二进制 + `www/` + `examples/` + `docs/`)、`lume-linux-arm64.tar.gz` 1.4 MB;`lume-darwin-arm64.tar.gz` 0.8 MB、`lume-darwin-x64.tar.gz` 0.8 MB —— macOS 不支持静态链接,所以 darwin 只有动态包,「4 平台 × 动态/静态 8 个包」这个说法一直不成立。用 tag 构建(`.github/workflows/release.yml`)复现,或直接 `gh release view v0.16.0 --json assets` 读数字。
 
 依赖:编译器(cc)、`node` + `pnpm`(只用于 `make ui` 打前端产物)。前端源码在
 `frontend/src/`,产物进 `www/`——`www/` 里的 `*.js` / `*.css` 是构建产物
