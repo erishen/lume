@@ -702,10 +702,13 @@ privacy-audit:
 # 审计(PRIVACY-AUDIT-2026-10-21.md §5/§10)证实的第二个泄漏出口: 游离对象
 # 不被 push, 但整份 .git 被拷贝/打包时会一起走。
 # 2026-10-22 已 gc 清掉全部 17 个脏游离 blob(agent-httpd 16 + 本仓 1, 内容
-# 隔离在 ../privacy-quarantine-2026-10-22/)。现存 4 个命中是 main 历史
-# 可达的 3 处已知泄漏(6355094 rea-mcp-wrapper.sh / 4822e9f
-# serena-Dockerfile+gitignore, §4), 只能靠 force-push 历史重写清除 ——
-# 重写拍板落地前, 本目标预期为红; 故不并入 test 聚合。
+# 隔离在 ../privacy-quarantine-2026-10-22/)。2026-12-12 之前还有 5 个历史
+# blob 长期报红(rea-mcp-wrapper.sh / serena-demo.Dockerfile / .gitignore 的
+# 旧版本 + 守卫自己的一份旧版源码), 命中的全是 /home/builder、/home/user
+# 这类容器构建用户 —— 镜像约定, 不是谁的机器。脚本过去只白名单 /home/lume,
+# 于是这 5 条谁也修不掉(只能改写公开历史), 目标恒红也就没人看。现在脚本与
+# check-repo-privacy.py 的 ALLOWED_PATHS 对齐, 本目标转绿; 真名照旧报错,
+# /Users/ 一律不免。仍不并入 test 聚合: 它要走整个对象库, 比 treecheck 慢。
 deepcheck:
 	@chmod +x scripts/check-tree-privacy.sh
 	@./scripts/check-tree-privacy.sh --history

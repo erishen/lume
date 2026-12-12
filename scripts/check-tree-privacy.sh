@@ -60,12 +60,13 @@
 # Usage: scripts/check-tree-privacy.sh [--history]
 #        scripts/check-tree-privacy.sh --remote <blob-sha> [<blob-sha>...]
 #
-# --history is on-demand, not wired into any target. After the 2026-10-18
-# scrub the pre-rewrite objects live only on GitHub until its GC; walk the
-# whole object database with -H only when auditing that residual window
-# (the local clone was already GC'd, so 00106bd no longer resolves here).
-# Default scope is the honest day-to-day question ("is what's in the repo
-# now clean?").
+# --history walks the whole object database and is what `make deepcheck` runs
+# (on demand, not part of `make test`: it has to read every object). After the
+# 2026-10-18 scrub the pre-rewrite objects live only on GitHub until its GC;
+# walk the whole object database with -H only when auditing that residual
+# window (the local clone was already GC'd, so 00106bd no longer resolves
+# here). Default scope is the honest day-to-day question ("is what's in the
+# repo now clean?").
 #
 set -u
 
@@ -80,15 +81,28 @@ PATTERN='/(Users|home)/[A-Za-z0-9._-]+'
 # build container-owned users with FIXED names — /home/lume (the non-root
 # runtime user) and its paths appear in Dockerfile RUN lines and VOLUME
 # scaffolding by design. They are image-internal addresses, not
-# build-machine paths, so the exact token /home/lume is allowlisted. The
-# match is filtered after -oE, so /home/<anything-else> still fails loudly,
-# and no /Users/ name is ever forgiven.
-ALLOW='/home/lume'
+# build-machine paths.
+#
+# The generic container users are in the same class and are listed here for
+# the same reason: /home/builder, /home/runner, /home/node, /home/user and
+# /home/agent are conventions of base images and CI scratch accounts, not
+# anybody's machine. Until this list existed, every historical Dockerfile
+# that mentioned /home/builder was reported as a leak, so `--history` was red
+# on five blobs that cannot be removed without rewriting public history —
+# and a gate that is red forever is a gate nobody reads. check-repo-privacy.py
+# has carried exactly this set (ALLOWED_PATHS) for longer; the two guards
+# disagreeing about `/home/*` was the whole problem. Keep the lists equal.
+#
+# The match is filtered after -oE, so a name outside this list still fails
+# loudly, and no /Users/ name is ever forgiven.
+ALLOW='/home/lume /home/agent /home/builder /home/node /home/runner /home/user'
+allow_args=()
+for _a in $ALLOW; do allow_args+=(-e "$_a"); done
 
 # grep -oE output for one blob, allowlist applied.
 scan_hits() {
     git cat-file blob "$1" 2>/dev/null | grep -aoE "$PATTERN" \
-        | { grep -vxF "$ALLOW" || true; }
+        | { grep -vxF "${allow_args[@]}" || true; }
 }
 
 history=0
