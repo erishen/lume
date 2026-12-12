@@ -6,6 +6,25 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`make privacy-audit`: history audit that can actually be green.** 全历史
+  口径原先只有 `--all`，而它在这棵树上恒红 —— 5 个 `lang/builtins_math.c` 旧
+  blob 的注释里写过一个私有仓名，清理提交（`fix(privacy): 守卫补齐私有仓名
+  词表并中性化注释`）已在 `origin/main`，即早已公开，要清只能改写公开历史。
+  一个永远红的闸门等于没人看：真能修的那类（新泄露）反而被这 5 条淹掉。
+
+  `scripts/check-repo-privacy.py` 增加 `--all --baseline <file>`：基线按
+  **blob id** 认领，而 id 是内容哈希，新泄露必然是新 id，所以登记过的条目挡
+  不住明天新加的东西。基线永不作用于 HEAD 口径（`--baseline` 不带 `--all`
+  直接 exit 4），每次运行都打印被豁免的条数，条目已消失时只 warn 提示 prune。
+  `scripts/privacy-historical-baseline.txt` 记录这 5 个 id，注释里刻意不写出
+  该仓名（守卫自己的正则会把字面量判成泄露）。`make privacycheck` 仍是 HEAD
+  口径，未受影响。
+
+  验证：`privacy-audit` 1560 项 0 命中、5 条 excused；删掉一条基线 → 1 finding
+  并明确提示 “NOT in baseline”；`privacycheck` 227 项仍 0 命中。
+
 ### Changed
 
 - **lang/ 同步 now reads lume-core expanded.** 上游把大翻译单元拆成了

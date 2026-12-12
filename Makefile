@@ -680,9 +680,21 @@ treecheck:
 # 发现公开历史里还有私有工作区名混在编译过的 CGI 二进制里, 而凭据形态与
 # 敏感文件名根本无人拦。check-repo-privacy.py 按字节扫 HEAD 全部 blob(含
 # 二进制)覆盖这四类, 且每次运行前自检正则仍生效 —— 防的是「绿但什么都没
-# 查」。只扫 HEAD; --all 为手动审计, 不挂 CI(已公开历史需重写才能清)。
+# 查」。只扫 HEAD; 历史口径走 privacy-audit(见下), 不用 --all。
 privacycheck:
 	@python3 scripts/check-repo-privacy.py
+
+# --- 全对象库隐私审计 (make privacy-audit) ----------------------------------
+# privacycheck 的 HEAD 口径看不到历史, 而 --all 在这棵树上永远红(5 个
+# lang/builtins_math.c 旧 blob 带一个私有仓名, 只能靠 force-push 清),
+# 于是「永远红」也就没人看了 —— 真正还能修的那类(新泄露)反被淹掉。
+# 这里按 blob id 认领: id 是内容哈希, 新内容必是新 id, 登记过的条目挡不住
+# 明天新加的泄露。基线永不作用于 HEAD 口径(--baseline 不带 --all 直接拒绝),
+# 每次运行都打印被豁免的条数, 条目消失(洗过历史)只 warn 提示删。
+# 与 deepcheck 的分工: deepcheck 只认构建机路径且含游离 blob(等 gc), 这条
+# 覆盖私有名/凭据/敏感文件名四类, 且基线让它可执行。
+privacy-audit:
+	@python3 scripts/check-repo-privacy.py --all --baseline scripts/privacy-historical-baseline.txt
 
 # --- 全对象库隐私闸门 (make deepcheck) --------------------------------------
 # treecheck 只看 HEAD 面; deepcheck 走 batch-all-objects 扫整个对象库 ——
@@ -793,7 +805,7 @@ asan: $(ASAN_TARGET) tests/smoke-bin-asan tests/tools-bin-asan tests/warmup-leak
 	@$(MAKE) warmup-leakcheck || exit 1
 	@echo "ok   ASan/UBSan all passed"
 
-.PHONY: all check dump dev dev-minimal invest invest-watch demo-sqlite demo-sqlite-watch query-demo query-demo-watch modules modules-watch modules-ui modules-ui-watch abac abac-watch react-ssr react-ssr-watch hub hub-watch run ui ui-items vsix image image-push test clean asan warmup-leakcheck sync-lang sync-lang-force check-sync check-parity check-version check-baseline treecheck deepcheck privacycheck crypt-test http-unavailable-gate
+.PHONY: all check dump dev dev-minimal invest invest-watch demo-sqlite demo-sqlite-watch query-demo query-demo-watch modules modules-watch modules-ui modules-ui-watch abac abac-watch react-ssr react-ssr-watch hub hub-watch run ui ui-items vsix image image-push test clean asan warmup-leakcheck sync-lang sync-lang-force check-sync check-parity check-version check-baseline treecheck deepcheck privacycheck privacy-audit crypt-test http-unavailable-gate
 # lang/ is a pinned copy of the lume-core language tree (see lang/PIN).
 # Bump the pin with `make sync-lang`; watch for drift with `make check-sync`.
 # Files listed as host_owned in lang/PIN are never overwritten.
