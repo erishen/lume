@@ -26,6 +26,8 @@ import os
 import re
 import sys
 
+from lang_upstream import core_text
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORE = os.environ.get("LUME_CORE_DIR") or os.path.join(ROOT, "..", "lume-core")
 CORE_INTERP = os.path.join(CORE, "src", "interp.c")
@@ -51,6 +53,18 @@ def gh_error(msg):
 def names(path):
     with open(path, encoding="utf-8", errors="replace") as fh:
         return set(PAT.findall(fh.read()))
+
+
+def core_names():
+    """The core registry, read from interp.c *expanded*.
+
+    lume-core keeps those rows in a fragment (interp_g_seed.inc) and interp.c
+    is a bare index, so reading the file itself yields an empty set -- which
+    then reads as "every host builtin is host-only" and fails this gate on a
+    tree whose registries are in fact identical.
+    """
+    text = core_text("interp.c", CORE)
+    return None if text is None else set(PAT.findall(text))
 
 
 def accept_list():
@@ -90,7 +104,10 @@ def main():
         print("%sFAIL%s missing %s" % (RED, OFF, ALLOW))
         return 1
 
-    core, host = names(CORE_INTERP), names(HOST_INTERP)
+    core, host = core_names(), names(HOST_INTERP)
+    if core is None:
+        print("%sFAIL%s cannot read %s" % (RED, OFF, CORE_INTERP))
+        return 1
     actual = {"core-only": core - host, "host-only": host - core}
     accepted = accept_list()
 

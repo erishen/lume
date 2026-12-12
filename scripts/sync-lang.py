@@ -44,6 +44,15 @@ none, check falls back to lang/PIN.manifest (one md5 per synced file,
 written by `make sync-lang`) and returns green.  LUME_REQUIRE_CORE=1 turns
 that fallback into a hard failure: CI sets it, so a broken sibling checkout
 can never quietly turn the gate into a no-op.
+
+Upstream is compared **expanded**.  lume-core splits its big translation units
+into an index plus fragments (`parser_expr.c` is a banner over six
+`#include "parser_expr_*.inc"` lines), while lang/ stays one file per TU.  Every
+read of upstream therefore goes through core_source(), which inlines the
+fragments and leaves every other include alone: a split upstream is a re-layout,
+not a language change, and a 28-line index diffed against a 1250-line host copy
+would report both a false DRIFT and -- worse -- `sync` would put the index into
+lang/ and break the host build on a missing fragment.
 """
 import hashlib
 import datetime
@@ -53,6 +62,8 @@ import os
 import re
 import subprocess
 import sys
+
+from lang_upstream import core_md5, core_source
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LANG = os.path.join(ROOT, "lang")
@@ -101,11 +112,11 @@ HOST_PINNED = {"lume.h", "main.c", "builtins_internal.h", "builtins.c",
                # Host builtins_math.c is a self-contained single-unit file (basic
                # numerics + distribution CDFs + the #54 technical-indicator
                # sequences: rolling_max/min, kdj, williams_r, atr, obv, ported
-               # interpreter-only). Upstream's builtins_math.c is a 27-line hub
-               # that #includes three .inc fragments the host tree does not carry
-               # (host is one translation unit, no .inc splitting). Syncing the
-               # hub over would #include files that don't exist and break the
-               # host build, so pin it and track the drift with the lag report.
+               # interpreter-only). Pinned for its *content*, not its shape:
+               # upstream's file is an index over four .inc fragment sets, but
+               # core_source() expands it, so the lag report below is a real
+               # content diff and `sync` would still overwrite the host's own
+               # numerics wholesale. Keep it pinned and track the gap.
                "builtins_math.c",
                # Windows (MSYS2/mingw) build replaces bridge.c with this stub;
                # lume's copy adds a bridge_run() that errors out because this
@@ -182,6 +193,10 @@ CORE_ONLY_NAMES = {"rt.c", "server.h", "sql_guard_internal.h",
                    # native emitters/bridge (all core-only), and the host's
                    # str builtins live in host-owned builtins_str.c.
                    "lume_str_abi.h",
+                   # rt.c's fragment ordering header (rt_01..08_*.inc), and
+                   # nothing else: the runtime shim is core-only already, and
+                   # lang/ has no native backend to build it into.
+                   "rt_parts.h",
                    }
 
 GREEN = "\033[32m"
@@ -472,14 +487,17 @@ def upstream_delta(name):
 
     None when upstream has no such file.  Only used for host_owned files:
     the synced ones are already byte-identical upstream, and the host-only
-    ones are the host's alone.
+    ones are the host's alone.  Upstream is read through core_source(), so a
+    file split into fragments upstream is compared expanded, not as an index.
     """
-    cs, ls = os.path.join(core_dir(), "src", name), os.path.join(LANG, name)
-    if not (os.path.isfile(cs) and os.path.isfile(ls)):
+    data = core_source(name, core_dir())
+    ls = os.path.join(LANG, name)
+    if data is None or not os.path.isfile(ls):
         return None
     try:
-        a = io.open(cs, encoding="utf-8", errors="replace").read().splitlines()
-        b = io.open(ls, encoding="utf-8", errors="replace").read().splitlines()
+        a = data.decode("utf-8", "replace").splitlines()
+        with io.open(ls, encoding="utf-8", errors="replace") as fh:
+            b = fh.read().splitlines()
     except OSError:
         return None
     # unified_diff(a=upstream, b=ours): '-' lines exist upstream only.
@@ -545,8 +563,11 @@ def write_lag():
         for f in sorted(HOST_PINNED):
             d = upstream_delta(f)
             if d:
-                p = os.path.join(core, "src", f)
-                digest = md5(p) if os.path.isfile(p) else "-"
+                # Expanded upstream bytes, not the on-disk hub: the md5 has to
+                # follow content, and a fragment split upstream changes layout
+                # only. Recording the hub's hash would make every future
+                # comparison disagree with itself.
+                digest = core_md5(f, core) or "-"
                 fh.write("%s %d %s\n" % (f, d[0], digest))
 
 
@@ -683,12 +704,12 @@ def main():
         for f in files:
             if f in HOST_PINNED:
                 continue
-            cs, ls = os.path.join(core, "src", f), os.path.join(LANG, f)
-            if not os.path.isfile(cs):
+            up, ls = core_md5(f, core), os.path.join(LANG, f)
+            if up is None:
                 if os.path.isfile(ls):
                     host_only.append(f)
                 continue
-            if not os.path.isfile(ls) or md5(cs) != md5(ls):
+            if not os.path.isfile(ls) or up != md5(ls):
                 drift.append(f)
         for f in host_only:
             print("host-only   %s" % f)
@@ -728,7 +749,7 @@ def main():
             # `up` does not grow: the host silently keeps dead code forever.
             # The accepted md5 is what catches that (and any net-zero rewrite).
             prev = entry[1] if len(entry) > 1 else ""
-            cur = md5(os.path.join(core, "src", f))
+            cur = core_md5(f, core) or ""
             if prev and cur != prev:
                 lagging.append(f)
                 print("%sBEHIND%s     %-18s upstream content changed with no "
@@ -825,18 +846,19 @@ def main():
               "--force` to drop them.")
         return 1
     for f in files:
-        src = os.path.join(core, "src", f)
         dst = os.path.join(LANG, f)
-        if f in HOST_PINNED or not os.path.isfile(src):
+        if f in HOST_PINNED:
             continue
-        if not os.path.isfile(dst):
+        up = core_source(f, core)
+        if up is None or not os.path.isfile(dst):
             continue
-        if md5(src) == md5(dst):
+        if hashlib.md5(up).hexdigest() == md5(dst):
             continue
-        with open(src, "rb") as fh:
-            data = fh.read()
+        # Expanded, not the index: lang/ holds one file per translation unit,
+        # so the fragment bodies land here even though upstream keeps them in
+        # files beside the index.
         with open(dst, "wb") as fh:
-            fh.write(data)
+            fh.write(up)
         changed.append(f)
     write_pin(sha, core_version(core))
     write_manifest(files, core)   # new baseline for anyone else running check

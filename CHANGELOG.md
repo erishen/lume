@@ -8,6 +8,26 @@ All notable changes to Lume are documented here. The format follows
 
 ### Changed
 
+- **lang/ 同步 now reads lume-core expanded.** 上游把大翻译单元拆成了
+  「索引 + 片段」（`parser_expr.c` 只剩 28 行注释与六条
+  `#include "parser_expr_*.inc"`），而 `lang/` 一直是一文件一 TU。同步脚本原先
+  整份复制，于是 `check` 报 `DRIFT parser_expr.c`，`sync` 会把 28 行索引写进
+  `lang/` 并在宿主构建时炸在找不到片段上；`check-parity` 更进一步，从
+  `interp.c` 里读内建注册表，而注册表已经搬到 `interp_g_seed.inc`，读到的集合
+  为空 —— 它把每个宿主内建都当成 host-only，红在一个注册表其实完全一致的树上。
+
+  新增 `scripts/lang_upstream.py`：把索引的片段就地展开，系统头与同级头一律
+  原样保留，环或多出来的片段直接报错退出。`sync-lang.py`（比较、同步、
+  PIN.lag 的 md5 三条路径）与 `check-builtin-parity.py` 都改走它。展开按语句
+  拼回，只去掉 include 行本来就带的那个换行 —— 用 `rstrip` 会连带吃掉片段末尾
+  的空行，`builtins.c` 一处就少 6 个分隔空行。
+
+  验证：`lang/parser_expr.c` 同步后正文零变化（只有横幅 16 行），宿主
+  `make` 全绿；`check --strict` 与 `check-parity` 恢复绿；假上游里给片段加一行 /
+  给注册表加一个内建，两条守卫分别报 DRIFT 与 `new core-only`。PIN 推到
+  c8da722，`lang/PIN.lag` 的数字改为按展开内容统计（上游大文件此前按 hub 计数，
+  数字本身没有意义）。
+
 - **README 的体积口径改按 release 资产实测**，弃用「~1.7 MB executable」
   这个无出处、也无法复现的数字。对照 v0.15.3 的 GitHub release：
   `lume-linux-x64-static.tar.gz` 5.04 MB（仅 `bin/lume` + `install.sh`，
