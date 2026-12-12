@@ -542,9 +542,9 @@ define KILL_REACT_SSR
 	rm -f $(REACT_SSR_SOCK)
 endef
 
-$(REACT_SSR_DEPS):
+$(REACT_SSR_DEPS): pnpm-shim
 	@echo "==> pnpm install React SSR deps (frontend/react-ssr)"; \
-	cd frontend/react-ssr && pnpm install
+	cd frontend/react-ssr && $(UI_PATH) pnpm install
 
 $(REACT_SSR_SERVER): $(REACT_SSR_DEPS)
 	@echo "==> building React SSR resident backend (frontend/react-ssr)"; \
