@@ -10,6 +10,8 @@ All notable changes to Lume are documented here. The format follows
 
 - **`make lint`，并纳入 `make check`。** 宿主 `lang/` 是 host-owned 的（相对上游差几千行），core 从 2026-12 起把 `-Wshadow` + `-Wstrict-prototypes` + `-Werror` 的 lint 挂进 check，宿主这边一直没有，只有构建时默认告警—— `-j8` 编译里滚过去的那条告警等于没人看。现在口径与 core 一致，`-fsyntax-only` 跑 30 个源文件约 1 秒。落地时零告警，不需要改代码。
 
+  只挂 POSIX 构建：Windows 分支的 `SRCS` 会换入 bridge 桩和 vendored BSD regex，MSYS2 的 `-Wstrict-prototypes` / `-Wshadow` 会在那份第三方代码里刷屏，把没人维护的告警变成自己的门禁没有意义 —— 第一次推送时正是这一点把 Windows 的 `make check` 打红，现已按 `HEADER_BYTE_GATE` 的同款条件收窄。
+
   验证：往 `lang/localfns.c` 里塞一个内层同名变量，lint 立刻报错退出（rc=2）；移除后恢复绿。
 
 ## [0.16.0] - 2026-12-12

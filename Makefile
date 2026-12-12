@@ -347,7 +347,19 @@ ifeq ($(strip $(IS_WINDOWS)),)
 HEADER_BYTE_GATE := header-byte-gate
 endif
 
-check: all lint crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) progressive-map-gate
+# `lint` is a POSIX-only prerequisite, same shape as the gates above. The
+# Windows branch of SRCS swaps in bridge stubs and the vendored BSD regex, and
+# MSYS2's -Wstrict-prototypes / -Wshadow fire all over that vendored code --
+# diagnostics about code we did not write and will not hand-patch. Leaving
+# Windows out keeps its `check` (parse + type-check every example) meaningful
+# instead of red for someone else's headers.
+ifneq ($(strip $(IS_WINDOWS)),)
+    CHECK_LINT :=
+else
+    CHECK_LINT := lint
+endif
+
+check: all $(CHECK_LINT) crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) progressive-map-gate
 	@for f in $(EXAMPLES); do ./$(TARGET) --check $$f || exit 1; done
 
 # Same bar lume-core's `make check` has held since 2026-12: -Wshadow and
