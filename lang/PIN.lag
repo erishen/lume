@@ -9,14 +9,14 @@ builtins_catalog.c 46 8020c1791dada91d0e84cd810a8c1159
 builtins_fs.c 41 019d8d7597682e5f8dff72ca1a27e1da
 builtins_http.c 561 c00b086bf2e5a50d09dd5e8c75da74f1
 builtins_internal.h 78 ced09054aa538914d1d006d84d936571
-builtins_math.c 3224 e9abe94a10c65a758d9dba98ca3cc3dd
+builtins_math.c 3341 58e2cb38b4ce0c02af39af858e87eab3
 builtins_sql.c 523 155ba4a360499cae8b56fc331476c5d0
 interp.c 341 197b670054266c23f99d0ff1893cb379
 loader.c 5 4987cf832d9e3e78f6de4e6fe7a45eb5
 lume.h 106 ef404df7612ea3df2046b71c52860509
 main.c 431 579cccbf44a77f24905fe879844fbffc
 typecheck.c 151 85f2269bace54a0d9e6211df04b7cbac
-typecheck_expr.c 14 5b00a493c738ed7568f6dd2fc5fd3071
+typecheck_expr.c 35 8e88d096ff85503d6c850b6035cca419
 typecheck_stmt.c 55 ca06248c5cc65dd401b430345e57cd80
 value.c 34 0754a5560678c152d67ad5129110b62f
 vdom.c 2 4e89503e4abf90ff7eedc74b4c476b4a
