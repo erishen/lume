@@ -4,6 +4,23 @@ All notable changes to Lume are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and versions aim for
 [SemVer](https://semver.org/).
 
+## [0.16.4] - 2026-12-13
+
+### Fixed
+
+- **`let` 遮住同名 `func` 声明时，checker 按被遮住的闭包签名检查函数体，空指针
+  解引用崩溃（移植 lume-core 0.16.6）。** `let f = (x) => x;` 后跟 `func f() {}`：
+  函数声明在注册阶段已进作用域，所以 `let` 那条报「duplicate declaration」，但
+  **收集用的那遍走查不会因诊断停下**，接着检查 `func f` 的函数体时按名字取回来
+  的却是闭包类型（一个参数），而声明本身没写参数（`names == NULL`）——参数循环
+  于是 `names[i]` 解引用 NULL，进程直接 SIGSEGV（`./bin/lume` 退出码 139），
+  而不是打一行诊断。修法与上游同构：注册时把函数类型反向标到自己的声明节点
+  （`Type.func`），检查函数体只认这个身份，被遮住时按声明自己写出来的签名重建；
+  `ck_fn` 在 `names == NULL` 时也不再走进参数循环。`lang/typecheck.c` 与
+  `lang/typecheck_stmt.c` 都是 host_owned，手工移植；`make check-sync` 的
+  `lang/PIN.lag` 基线随之接受，`lang/PIN` 折到 core 0.16.6。回归：
+  `tests/run_all.sh` 新增一条「拒绝但不崩」断言（退出码不得 ≥128）。
+
 ## [0.16.3] - 2026-12-13
 
 ### Fixed

@@ -3,6 +3,7 @@
  * 结构的推导(scalar_from_word / tool_param_struct)也在此。 */
 
 #include "typecheck_internal.h"
+#include "arena.h"   /* arena_alloc: the checker's scratch param vectors */
 
 void ck_blk(Checker *c, Node *n) {
     if (n->type != N_BLOCK) { ck_stmt(c, n); return; }
@@ -25,6 +26,13 @@ void ck_fn(Checker *c, char **names, Type *ft, Node *body, Node **defaults) {
     c->scope->fn_root = 1;   /* P1-3: for-init 遮蔽检查只走到这里——更外层是
                               * 模块全局/内置(遮蔽它们安全, 见 typecheck_internal.h) */
     int nparams = (ft->max_args > ft->count) ? ft->max_args : ft->count;
+    /* Only a declaration that actually names parameters has a `names` array;
+     * a zero-arity one leaves it NULL, and the signature pass raises max_args
+     * from whatever call sites pass -- walking the loop with names == NULL is
+     * a NULL load in ck_ctor_shadow, not a diagnostic. Ported from lume-core
+     * 0.16.6. */
+    if (!names)
+        nparams = 0;
     for (int i = 0; i < nparams; i++) {
         ck_ctor_shadow(c, names[i], body ? body->line : 0);
         /* Check a default expression *before* declaring this param, so it can
@@ -394,8 +402,29 @@ void ck_stmt(Checker *c, Node *n) {
             const char *fname = n->as.func.cname ? n->as.func.cname
                                                  : n->as.func.name;
             Type *ft = scope_get(c->scope, fname);
-            if (ft && ft->kind == TY_FUNC)
-                ck_fn(c, n->as.func.names, ft, n->as.func.body,
+            /* Only the type registration built for *this* declaration may type
+             * its body: `let f = (x) => x;` ahead of `func f() {}` rebinds the
+             * name the function pass already declared, and checking the body
+             * against the closure's signature walked the parameter loop over
+             * the declaration's NULL names array (segfault, not a diagnostic).
+             * Its annotated param types were resolved and written back by the
+             * registration pass, so rebuilding the signature needs no resolve.
+             * Ported from lume-core 0.16.6. */
+            if (ft && (ft->kind != TY_FUNC || ft->func != n))
+                ft = NULL;
+            if (!ft) {
+                Type **params = arena_alloc(((size_t)n->as.func.arity + 1)
+                                            * sizeof(Type *));
+                for (int j = 0; j < n->as.func.arity; j++)
+                    params[j] = n->as.func.param_types[j]
+                                    ? n->as.func.param_types[j]
+                                    : any_type();
+                ft = type_func_arity(n->as.func.required, 0, n->as.func.arity,
+                                     params,
+                                     n->as.func.ret ? n->as.func.ret
+                                                    : any_type());
+            }
+            ck_fn(c, n->as.func.names, ft, n->as.func.body,
                   n->as.func.defaults);
             return;
         }

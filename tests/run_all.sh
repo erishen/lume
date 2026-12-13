@@ -82,6 +82,22 @@ LUME
 ./bin/lume --check /tmp/lume-for-bad2.lume >/dev/null 2>&1 && fail "nested for-init shadow should be rejected"
 pass "for-init scoping (sibling loops + shadow rejection)"
 
+# 2d-2. a `let` shadowing a `func` declaration of the same name ---------------
+# The duplicate diagnostic is only *noted* while the collecting walk runs, and
+# that walk keeps going into the declaration's body. It used to type the body
+# against the shadowing closure's one-parameter signature while the declaration
+# names no parameters: a NULL names[] load inside the checker, i.e. a segfault
+# instead of the diagnostic (ported from lume-core 0.16.6).
+cat > /tmp/lume-fnshadow-bad.lume <<'LUME'
+let f = (x) => x;
+func f() {}
+LUME
+./bin/lume --check /tmp/lume-fnshadow-bad.lume >/dev/null 2>&1
+FSRC=$?
+[ "$FSRC" -eq 0 ] && fail "let shadowing a func declaration should be rejected"
+[ "$FSRC" -ge 128 ] && fail "let shadowing a func declaration crashed the checker (rc=$FSRC)"
+pass "func-decl shadowing rejected without a crash"
+
 # 2e. cross-repo semantic baseline -------------------------------------------
 # lume has no native emitter, so core's three-backend consistency suite does
 # not apply here (see tests/baseline.provenance). Instead we pin observable
