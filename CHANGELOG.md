@@ -6,6 +6,16 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **TODO 勾选归一化：`[x]` 现在也表示"已决定不做"，并新增 `make todo`。** 此前
+  `TODO.md` 里 10 条未勾选项没有一条是待办 —— 它们是「不引入 Redis」「不上 ORM /
+  迁移 / OpenAPI」「中间件保持 per-handler 约定」这类决定，以及 P13/P19 已记录的
+  verdict。于是 `grep '\[ \]'` 这个最自然的问法得不到答案，只能逐条读上下文。
+  现在决定类条目一并标 `[x]`（推理全部保留，作用正是防止下次当 gap 重开），文件
+  顶部写了约定，`make todo` 只列未勾选项。归一化后本仓剩 1 条真正 open 的：
+  2026-11-22 的时序存储取舍。
+
 ## [0.16.1] - 2026-12-13
 
 ### Added

@@ -1,6 +1,8 @@
 # TODO — lume (host)
 
-> **现状快照（2026-11-24 收口）**：HEAD `189648e`（`fix(host): guard setenv() for MSYS2/UCRT64 (CW1)`，已 push），与 `origin/main` 同步、ahead 0、工作区干净。gitlink 钉 `agent-httpd@5511d0d`，与内嵌树 HEAD 一致；canonical `work/lume/agent-httpd` 到 `403fe38`（CW2 决定暂不 bump）。**push 后三 lane 全绿**：CI `45393837169`、Windows `45393837224`、Release `45393837349` —— **CW1 已关闭**（此前 Windows 连续两笔 failure 的隐式声明错误消失）。下方 P9–P18 全部已关闭；真正 open 的只有「2026-11-22 时序存储」与 fastapi-web 移植的若干决策项。
+> **现状快照（2026-11-24 收口）**：HEAD `189648e`（`fix(host): guard setenv() for MSYS2/UCRT64 (CW1)`，已 push），与 `origin/main` 同步、ahead 0、工作区干净。gitlink 钉 `agent-httpd@5511d0d`，与内嵌树 HEAD 一致；canonical `work/lume/agent-httpd` 到 `403fe38`（CW2 决定暂不 bump）。**push 后三 lane 全绿**：CI `45393837169`、Windows `45393837224`、Release `45393837349` —— **CW1 已关闭**（此前 Windows 连续两笔 failure 的隐式声明错误消失）。下方 P9–P18 全部已关闭；**2026-12-13 归一化勾选后，本仓唯一未勾选项是「2026-11-22 时序存储」那条 open 决策**（fastapi-web 移植相关的取舍已全部记为已关闭）。
+
+**勾选约定（2026-12-13）**：`- [x]` = 已关闭 —— 要么已经落地，要么已经决定不做（推理留在条目里，作用是下次别再把它当 gap 重开）；`- [ ]` = 本仓真正待办。`make todo` 只列未勾选项。
 
 The host repo mirrors `lume-core`'s `lang/` tree via `make sync-lang`;
 interpreter/language fixes belong in lume-core and flow here. The files
@@ -202,16 +204,16 @@ Host-side disposition (what this repo decides for dependent projects):
       "no uploads" decision is reversed: uploads are in scope for
       services that need them. The old 64 KiB / 413 reasoning stays
       above as the record of why the parser was deliberately delayed.
-- [ ] **Redis is not adopted.** The tree has zero Redis support, and the
+- [x] **Redis is not adopted.** The tree has zero Redis support, and the
       DSL gives nothing that a SQLite table cannot do at this scale.
       Porting a `redis_client.py` module should become "cache/queue tables
       in the same DB", not a new builtin.
-- [ ] **No ORM, no migrations, no OpenAPI.** `sql_query`/`sql_write` are
+- [x] **No ORM, no migrations, no OpenAPI.** `sql_query`/`sql_write` are
       raw SQL with guardrails (`builtins_sql.c`); schema changes stay in
       the project's own init script. Do not file this as a gap again —
       it is the price of the zero-dependency property that also removes
       the whole CVE surface (see the security review).
-- [ ] **The middleware chain stays a per-handler convention.** IP filter,
+- [x] **The middleware chain stays a per-handler convention.** IP filter,
       path protection and anti-spam were FastAPI middleware; here they
       become a `guard(req)` call at the top of each handler. Accepted,
       with the caveat that one forgotten call is a hole — the containment
@@ -907,7 +909,7 @@ capability.
 
 Host-side disposition for dependent projects:
 
-- [ ] **Keep the 10-30 P13 verdict: a 1:1 port stays parked.** The
+- [x] **Keep the 10-30 P13 verdict: a 1:1 port stays parked.** The
       "Deliberately not filed" list in lume-core P13 (no ORM, no schema
       migrations, no OpenAPI, no Redis client, no middleware chain) is an
       intentional zero-dependency trade — do not re-file those as gaps.
@@ -916,7 +918,7 @@ Host-side disposition for dependent projects:
       round-trip stored PII (see lume-core P19). Until that is decided,
       any port that collects names/phone numbers would store them in
       plaintext — a compliance regression against the current service.
-- [ ] **If a port is ever attempted, port the compliance layer as
+- [x] **If a port is ever attempted, port the compliance layer as
       handler conventions, not new builtins.** Mandatory `consent`,
       privacy notice in the response **body**, PII masking
       (`138****5678` / `re***@example.com`), and retention/erasure are
@@ -924,7 +926,7 @@ Host-side disposition for dependent projects:
       the same `guard(req)` convention P13 already accepted in place of
       middleware. The one item that needs a framework decision is the
       retention scheduler (lume-core P19 / agent-httpd P3).
-- [ ] **Do not put non-ASCII text in response headers.** fastapi-web's
+- [x] **Do not put non-ASCII text in response headers.** fastapi-web's
       11-09 bug was a Chinese privacy notice in `X-Data-Protection`
       raising `UnicodeEncodeError` *after* the row committed ("saved but
       500"). agent-httpd copies `extra_headers` verbatim
@@ -936,7 +938,7 @@ Host-side disposition for dependent projects:
       gate. The P19 AEAD decision, if option (a) is chosen, must follow
       the same five coordinated edits and host mirror, and must refresh
       `PIN.manifest` with a real sync — never by hand.
-- [ ] **P19 AEAD research (2026-11-09)**: see lume-core
+- [x] **P19 AEAD research (2026-11-09)**: see lume-core
       `docs/PII_AT_REST.md`. Corrigendum to the line above: the real
       builtin surface is 10 files / 11+ points, and `sync-lang.py`'s
       HOST_PINNED list means `interp.c` / `typecheck.c` / `builtins.h`
@@ -1174,7 +1176,7 @@ libmysqlclient backends (cap-8 pools, `ubuntu-db` CI against live DSNs).
 The other half of the persistence picture is empty: **high-frequency
 sampled numerics (timestamp + tags + value) have no first-class store.**
 
-- [ ] **No TSDB backend or client.** Sampled telemetry (sub-second to
+- [ ] **Open decision: no TSDB backend or client.** Sampled telemetry (sub-second to
       few-second cadence) still has to land in relational tables, which
       is write-amplifying and awkward for range scans and downsampling.
       The usual tools for this shape of data are InfluxDB, TDengine or
@@ -1183,13 +1185,13 @@ sampled numerics (timestamp + tags + value) have no first-class store.**
       stays an app-level HTTP client of an external TSDB — the latter
       preserves the zero-extra-dependency property that keeps the shipped
       image small.
-- [ ] **No core builtin by reflex.** Per the P14 / P17 / P18 discipline
+- [x] **No core builtin by reflex.** Per the P14 / P17 / P18 discipline
       (gate first, interpreter-only, compiled emitters stay clean), any
       new storage primitive lands in the interpreter first, stays out of
       `codegen_call.c` / `llvm_codegen_internal.h`'s `BUILTINS[]`, and
       reaches the host mirror only through the five-coordinated-edit +
       `make sync-lang` + `PIN.manifest` refresh path.
-- [ ] **Keep the size tradeoff explicit.** Every backend linked into the
+- [x] **Keep the size tradeoff explicit.** Every backend linked into the
       shipped binary spends part of the ~12 MB scratch-image budget.
       Prefer an HTTP client to an external TSDB over linking a client
       library unless measurement justifies the latter.
