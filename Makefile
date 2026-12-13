@@ -192,7 +192,14 @@ DEMO     := examples/demo.lume
 HELLO    := examples/hello.lume
 INVEST   := examples/invest.lume
 HUB      := examples/hub.lume
-EXAMPLES := $(DEMO) examples/lang-basics.lume $(HELLO) $(INVEST) $(HUB) examples/sqlite-write.lume examples/query-demo.lume examples/react-ssr.lume examples/abac.lume examples/modules/app.lume examples/modules-server.lume examples/upload-multipart.lume
+# --check runs on every example in the tree. This was a hand-kept list until
+# 2026-12-13, and it had drifted: of the 17 examples, six (download,
+# http-live-test, minimal-server-gc, rea-demo, serena-demo, upload-spool) were
+# in no gate at all -- the POSIX lanes never ran `make check`, and Windows does
+# but reads the same list. A wildcard cannot silently lose a file: a new
+# examples/*.lume is parse+type checked as soon as it lands. (A negative test
+# belongs in /tmp, where the suite writes them, not in examples/.)
+EXAMPLES := $(sort $(wildcard examples/*.lume) examples/modules/app.lume)
 # dev / dev-minimal 用的默认端口 (echo 与启动前清端口用)。
 PORT ?= 8082
 HUB_PORT ?= 8083
@@ -359,7 +366,13 @@ else
     CHECK_LINT := lint
 endif
 
-check: all $(CHECK_LINT) crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) progressive-map-gate
+check: all $(CHECK_LINT) crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) progressive-map-gate check-examples
+
+# The interpreter half of `check`, split out so a lane that cannot build the
+# whole gate (Linux CI builds with WERROR=1 in the test job and has no
+# libcrypt guarantee for crypt-test) can still run the part that catches the
+# most, cheapest: every example parsed and type-checked.
+check-examples: all
 	@for f in $(EXAMPLES); do ./$(TARGET) --check $$f || exit 1; done
 
 # Same bar lume-core's `make check` has held since 2026-12: -Wshadow and
@@ -860,7 +873,7 @@ asan: $(ASAN_TARGET) tests/smoke-bin-asan tests/tools-bin-asan tests/warmup-leak
 todo:
 	@grep -n '^ *- \[ \]' TODO.md || echo "TODO.md: nothing pending"
 
-.PHONY: all check dump dev dev-minimal invest invest-watch demo-sqlite demo-sqlite-watch query-demo query-demo-watch modules modules-watch modules-ui modules-ui-watch abac abac-watch react-ssr react-ssr-watch hub hub-watch run ui ui-items vsix image image-push test clean asan warmup-leakcheck sync-lang sync-lang-force check-sync check-parity check-version check-baseline treecheck deepcheck privacycheck privacy-audit pnpm-shim crypt-test lint http-unavailable-gate todo
+.PHONY: all check dump dev dev-minimal invest invest-watch demo-sqlite demo-sqlite-watch query-demo query-demo-watch modules modules-watch modules-ui modules-ui-watch abac abac-watch react-ssr react-ssr-watch hub hub-watch run ui ui-items vsix image image-push test clean asan warmup-leakcheck sync-lang sync-lang-force check-sync check-parity check-version check-baseline treecheck deepcheck privacycheck privacy-audit pnpm-shim crypt-test lint check-examples http-unavailable-gate todo
 # lang/ is a pinned copy of the lume-core language tree (see lang/PIN).
 # Bump the pin with `make sync-lang`; watch for drift with `make check-sync`.
 # Files listed as host_owned in lang/PIN are never overwritten.

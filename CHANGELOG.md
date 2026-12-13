@@ -38,6 +38,18 @@ All notable changes to Lume are documented here. The format follows
   顶部写了约定，`make todo` 只列未勾选项。归一化后本仓唯一的 open 项（2026-11-22
   时序存储）也于同日按 `docs/TIMESERIES.md` 的实测结论关闭，本仓现在 0 条待办。
 
+- **`make check` 现在覆盖 `examples/` 下每一个示例，而不是一份手写清单。**
+  清单停在 12 个条目，而树里有 17 个示例：`download` / `http-live-test` /
+  `minimal-server-gc` / `rea-demo` / `serena-demo` / `upload-spool` 这六个不在
+  任何门禁里 —— POSIX 的 CI 从来没跑过 `make check`，Windows 跑了但读的是同一份
+  清单。也就是说这六个文件里写错语法，CI 全绿。现在改成
+  `$(wildcard examples/*.lume)`：新加的示例落地即受检，清单不会再落后于目录。
+  顺带把这条检查从 `check` 里拆成 `check-examples`：`check` 含 `crypt-test` 等
+  平台相关件，此前只有 Windows 那份 job 跑得动，而它的 `SRCS` 是换过 bridge 桩的
+  另一套。拆出来之后 Linux 的 `test` job 在构建完成后直接跑
+  `make WERROR=1 check-examples`，示例的解析/类型门禁终于有了 POSIX 车道。
+  负向用例仍写在 `/tmp`（测试套件本来就那么做），不放进 `examples/`。
+
 - **`docs/DEVELOPMENT.md` 的「常规操作」补齐了 lint / todo 两条。** 这张清单是新人
   的第一入口，`make check` 的描述还停在"类型检查 demo.lume"——它现在含 lint 与
   四个门禁。改完之后清单与 Makefile 一致，不用再去翻 Makefile 才知道有这个目标。

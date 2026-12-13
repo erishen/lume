@@ -67,6 +67,14 @@ jobs:
         # this used to trip (format-truncation, dangling-pointer) were
         # fixed, not suppressed.
         run: make -j4 WERROR=1 test
+      # The examples' --check pass had no POSIX lane: `make check` (which
+      # contains it) is only run by the Windows job, and that job builds a
+      # different SRCS set with bridge stubs. `check-examples` is the half of
+      # `check` that needs nothing but the interpreter, so it rides on the
+      # build the step above already paid for.
+      - name: "Parse + type check every example"
+        working-directory: lume
+        run: make WERROR=1 check-examples
       - name: Upload server log on failure
         if: failure()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4  # v5
