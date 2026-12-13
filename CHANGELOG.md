@@ -6,6 +6,8 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-13
+
 ### Added
 
 - **`make lint`，并纳入 `make check`。** 宿主 `lang/` 是 host-owned 的（相对上游差几千行），core 从 2026-12 起把 `-Wshadow` + `-Wstrict-prototypes` + `-Werror` 的 lint 挂进 check，宿主这边一直没有，只有构建时默认告警—— `-j8` 编译里滚过去的那条告警等于没人看。现在口径与 core 一致，`-fsyntax-only` 跑 30 个源文件约 1 秒。落地时零告警，不需要改代码。
@@ -13,6 +15,24 @@ All notable changes to Lume are documented here. The format follows
   只挂 POSIX 构建：Windows 分支的 `SRCS` 会换入 bridge 桩和 vendored BSD regex，MSYS2 的 `-Wstrict-prototypes` / `-Wshadow` 会在那份第三方代码里刷屏，把没人维护的告警变成自己的门禁没有意义 —— 第一次推送时正是这一点把 Windows 的 `make check` 打红，现已按 `HEADER_BYTE_GATE` 的同款条件收窄。
 
   验证：往 `lang/localfns.c` 里塞一个内层同名变量，lint 立刻报错退出（rc=2）；移除后恢复绿。
+
+### Changed
+
+- **agent-httpd 从 `v0.13.0` 重新钉到 `v0.13.1`。** 上游那版把 `-Wshadow` 与
+  `-Wstrict-prototypes` 纳入 `CFLAGS`（顺带改掉 `fastcgi.c` 里一个被遮蔽的 `n`，
+  以及 `framework.c` 里遮蔽了 `agenthttpd_config c` 的循环变量），并把 `pool_reap()`
+  的声明补进了公共头。行为无变化，但 `lume` 链接的正是这份源码，所以 bump 后按
+  TODO CW2 的规矩跑了完整门禁：`make check`（含新 lint）、`make test` 177 ok、
+  `check-sync` / `check-parity` / `check-version` / `check-baseline` /
+  `privacycheck` / `treecheck` 全绿。pin 落在 tag 提交上，不是中间某个 sha。
+
+### Fixed
+
+- **README 的发布资产口径从来就不成立。** 原文写「8 tarballs，4 平台 ×
+  dynamic/static」，但 macOS 不能静态链接，实际每个版本是 6 个：Linux 4 个
+  （动态 + 静态）、macOS 2 个（仅动态）。体积也从 v0.15.3 的 5.0/1.3/0.8 更新为
+  v0.16.0 实测的 5.3/4.1/1.4/1.4/0.8/0.8 MB，合计 13.78 MB，并给出
+  `gh release view v0.16.0 --json assets` 的复现方式；中英文 README 同步改。
 
 ## [0.16.0] - 2026-12-12
 
