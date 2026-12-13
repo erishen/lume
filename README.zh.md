@@ -126,6 +126,9 @@ cd ~/.local/share/lume && ~/.local/bin/lume examples/sqlite-write.lume
   UI 层分层、Agent/LLM 接线、已知约定与坑。
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) —— **架构文档**:系统全景与
   设计决策、进程/内存模型、分层架构、请求生命周期、部署拓扑与安全边界。
+- [docs/TIMESERIES.md](docs/TIMESERIES.md) —— **存储决策**:为什么时序数据
+  不做专用后端也不链客户端,附实测写入/读取数字、批量写 + 物化 rollup 的做法,
+  以及什么条件下重新讨论。
 
 ## 容器
 

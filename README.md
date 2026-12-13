@@ -180,6 +180,10 @@ Quick start and Containers sections.
   self-check list.
 - [docs/PITFALLS.md](docs/PITFALLS.md) — **Pitfall ledger**: real-world
   traps with their fix status; read before writing business `.lume`.
+- [docs/TIMESERIES.md](docs/TIMESERIES.md) — **Storage decision**: why there
+  is no time-series backend and no linked client, with the measured write /
+  read numbers, the batching + materialized-rollup recipe, and the reversal
+  criteria.
 
 ## Containers
 
