@@ -6,6 +6,28 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`docs/TIMESERIES.md` —— 时序存储取舍的取证与结论。** 这是 `TODO.md` 里唯一
+  剩下的 open 条目（2026-11-22 登记的 TSDB 缺口）。结论是**不引入 TSDB 后端、
+  不链客户端库**：TimescaleDB 本身就是 PostgreSQL 扩展，已有 libpq 后端直接就到，
+  差的只是一个 `CREATE EXTENSION`（部署步骤，不是要发布的代码）；InfluxDB /
+  TDengine 都是 HTTP-first，应用层用现成原语就能写；而链客户端库是"每字节省价值
+  最低、CVE 面最大"的依赖。
+
+  支撑结论的是实测，不是估计：最初担心的"写入放大"其实是**每条语句一次提交**，
+  不是存储模型 —— 2,000 行逐行写 1.77 s（sys 0.80 s，fsync 主导），同样 2,000 行
+  按 50 行/语句批量写 0.07 s（约 25×），10 万行 3.06 s，100 万行 47 s。读侧在
+  100 万行 / 7 条序列上是另一种形状：60 秒窗口单序列查询 136 ms → 建
+  `(sym, ts)` 索引后 2 ms，取最新 100 点 265 ms → <1 ms，但**全表桶聚合 4.85 s
+  与有无索引无关**（扫表 5 µs/行），所以降采样必须落增量物化的 rollup 表，不能
+  每次请求重算。
+
+  顺带记下两条由护栏决定的事实：`sql_write` 只放行 `INSERT`/`UPDATE`/`DELETE`/
+  `CREATE TABLE`，所以 `CREATE INDEX` 属于项目自己的初始化脚本；DSL 也碰不到
+  `PRAGMA`，因此 `journal_mode=WAL` / `synchronous=NORMAL` 不可达 —— 批量是唯一
+  的杠杆，而这就够了。
+
 ### Changed
 
 - **TODO 勾选归一化：`[x]` 现在也表示"已决定不做"，并新增 `make todo`。** 此前
@@ -13,8 +35,8 @@ All notable changes to Lume are documented here. The format follows
   迁移 / OpenAPI」「中间件保持 per-handler 约定」这类决定，以及 P13/P19 已记录的
   verdict。于是 `grep '\[ \]'` 这个最自然的问法得不到答案，只能逐条读上下文。
   现在决定类条目一并标 `[x]`（推理全部保留，作用正是防止下次当 gap 重开），文件
-  顶部写了约定，`make todo` 只列未勾选项。归一化后本仓剩 1 条真正 open 的：
-  2026-11-22 的时序存储取舍。
+  顶部写了约定，`make todo` 只列未勾选项。归一化后本仓唯一的 open 项（2026-11-22
+  时序存储）也于同日按 `docs/TIMESERIES.md` 的实测结论关闭，本仓现在 0 条待办。
 
 ## [0.16.1] - 2026-12-13
 

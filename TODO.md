@@ -1167,7 +1167,7 @@ are green: `ok lang/ matches lume-core @ b18ffc3 — 33 synced, 17 host-owned,
 6 host-only` and `ok builtin parity: 109 core-only / 1 host-only accepted,
 128 shared builtins`.
 
-## 2026-11-22 — time-series storage: no TSDB backend (filed, open)
+## 2026-11-22 — time-series storage: no TSDB backend (closed 2026-12-13)
 
 Filed after a review of what the stack can persist today. The relational
 side is well covered — the DSL builtins are SQLite-only (`builtins_sql.c`),
@@ -1176,15 +1176,19 @@ libmysqlclient backends (cap-8 pools, `ubuntu-db` CI against live DSNs).
 The other half of the persistence picture is empty: **high-frequency
 sampled numerics (timestamp + tags + value) have no first-class store.**
 
-- [ ] **Open decision: no TSDB backend or client.** Sampled telemetry (sub-second to
-      few-second cadence) still has to land in relational tables, which
-      is write-amplifying and awkward for range scans and downsampling.
-      The usual tools for this shape of data are InfluxDB, TDengine or
-      TimescaleDB (the PostgreSQL extension). Decide whether this belongs
-      in the framework as a `db_layer` backend alongside PG/MySQL, or
-      stays an app-level HTTP client of an external TSDB — the latter
-      preserves the zero-extra-dependency property that keeps the shipped
-      image small.
+- [x] **Decided: no TSDB backend, no client library** (2026-12-13).
+      TimescaleDB is the PG extension, and the libpq backend already reaches
+      it, so the "strongest option" costs a `CREATE EXTENSION`, not shipped
+      code; InfluxDB/TDengine are HTTP-first, which an app can speak without a
+      linked client; a client library is the worst dependency per byte of
+      value. The write amplification that motivated this entry turned out to
+      be one commit per sample, not the storage model — batching 100 rows per
+      statement measured 25× faster (2,000 rows: 1.77 s → 0.07 s; 1M rows:
+      47 s), and the index that makes range/latest reads ~70–250× cheaper is
+      worth nothing on a whole-window rollup, so downsampling is materialized
+      incrementally instead. Evidence, the tested recipe and the reversal
+      criteria (sustained >10k samples/s, per-request downsample budget,
+      multi-node ingest) live in `docs/TIMESERIES.md`.
 - [x] **No core builtin by reflex.** Per the P14 / P17 / P18 discipline
       (gate first, interpreter-only, compiled emitters stay clean), any
       new storage primitive lands in the interpreter first, stays out of
@@ -1196,7 +1200,9 @@ sampled numerics (timestamp + tags + value) have no first-class store.**
       Prefer an HTTP client to an external TSDB over linking a client
       library unless measurement justifies the latter.
 
-No product code changed; this is a filed gap, not an accepted design.
+Closed 2026-12-13 by a measured decision rather than an estimate — see
+`docs/TIMESERIES.md`. No product code changed: the answer was "keep the
+storage we have, batch the writes, materialize the rollups".
 
 ## CW1 (filed & closed 2026-11-24) — Windows CI red: `setenv` implicit declaration in `lang/main.c`
 
