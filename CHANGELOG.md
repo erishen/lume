@@ -4,6 +4,18 @@ All notable changes to Lume are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and versions aim for
 [SemVer](https://semver.org/).
 
+## [0.16.3] - 2026-12-13
+
+### Fixed
+
+- **空表检查补齐第二种形状：`let a = []; f(a);`。** 移植 lume-core 0.16.2。
+  0.16.2 那条规则只认裸字面量，绑定形状照样能过 `--check`、编不过原生后端。
+  类型上区分不了（空字面量与「元素没推出来的表」都是 `list`(any)），所以改由
+  符号表记形状：`CSym` 多一个 `empty_list_init`，只在无标注且初值是空字面量时
+  点亮，第一次非空赋值就熄灭。`lang/typecheck_internal.h` 属同步文件，靠
+  `make sync-lang` 带过来；`typecheck.c` / `typecheck_expr.c` / `typecheck_stmt.c`
+  是 host_owned，手工移植，门禁也各存一份。
+
 ## [0.16.2] - 2026-12-13
 
 ### Fixed
