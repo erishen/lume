@@ -38,6 +38,10 @@ All notable changes to Lume are documented here. The format follows
   顶部写了约定，`make todo` 只列未勾选项。归一化后本仓唯一的 open 项（2026-11-22
   时序存储）也于同日按 `docs/TIMESERIES.md` 的实测结论关闭，本仓现在 0 条待办。
 
+- **`docs/DEVELOPMENT.md` 的「常规操作」补齐了 lint / todo 两条。** 这张清单是新人
+  的第一入口，`make check` 的描述还停在"类型检查 demo.lume"——它现在含 lint 与
+  四个门禁。改完之后清单与 Makefile 一致，不用再去翻 Makefile 才知道有这个目标。
+
 ## [0.16.1] - 2026-12-13
 
 ### Added

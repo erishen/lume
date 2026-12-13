@@ -110,7 +110,9 @@ VS Code 扩展 `editor/lume-vscode/` 提供 `.lume` 的完整编辑体验：
 
 ```bash
 make                  # 构建 bin/lume（缺 lib 时自动编译 agent-httpd）
-make check            # 类型检查 demo.lume
+make check            # 快腿：lint（-Wshadow -Wstrict-prototypes -Werror）+ crypt/头字节等门禁 + 全部示例 --check
+make lint             # 只跑 lint（POSIX，30 个源文件 -fsyntax-only，约 1 秒）
+make todo             # 列出 TODO.md 里未勾选项（已勾 = 已关闭：落地或明确不做）
 make dump             # 打印 AST
 make dev              # demo → http://localhost:8081（阻塞, Ctrl-C 停）
 make invest           # 投资助手 → http://localhost:8082（白名单见 INVEST_* 变量）
