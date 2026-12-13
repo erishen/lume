@@ -366,7 +366,7 @@ else
     CHECK_LINT := lint
 endif
 
-check: all $(CHECK_LINT) crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) progressive-map-gate check-examples
+check: all $(CHECK_LINT) crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) progressive-map-gate typecheck-empty-list-arg-gate check-examples
 
 # The interpreter half of `check`, split out so a lane that cannot build the
 # whole gate (Linux CI builds with WERROR=1 in the test job and has no
@@ -393,6 +393,12 @@ lint:
 # core's three-emitter native-consistency coverage.
 progressive-map-gate: all
 	@sh tests/progressive-map-gate.sh
+
+# --check must reject a bare `[]` where the signature wants a concrete list
+# element type: the native backend refuses it at codegen time, so the checker
+# has to say it first, and say it with the fix in the message.
+typecheck-empty-list-arg-gate: all
+	@sh tests/typecheck-empty-list-arg-gate.sh
 
 # P3-1: DSL response header bytes must be HTTP field-value safe.
 header-byte-gate: all
@@ -873,7 +879,7 @@ asan: $(ASAN_TARGET) tests/smoke-bin-asan tests/tools-bin-asan tests/warmup-leak
 todo:
 	@grep -n '^ *- \[ \]' TODO.md || echo "TODO.md: nothing pending"
 
-.PHONY: all check dump dev dev-minimal invest invest-watch demo-sqlite demo-sqlite-watch query-demo query-demo-watch modules modules-watch modules-ui modules-ui-watch abac abac-watch react-ssr react-ssr-watch hub hub-watch run ui ui-items vsix image image-push test clean asan warmup-leakcheck sync-lang sync-lang-force check-sync check-parity check-version check-baseline treecheck deepcheck privacycheck privacy-audit pnpm-shim crypt-test lint check-examples http-unavailable-gate todo
+.PHONY: all check dump dev dev-minimal invest invest-watch demo-sqlite demo-sqlite-watch query-demo query-demo-watch modules modules-watch modules-ui modules-ui-watch abac abac-watch react-ssr react-ssr-watch hub hub-watch run ui ui-items vsix image image-push test clean asan warmup-leakcheck sync-lang sync-lang-force check-sync check-parity check-version check-baseline treecheck deepcheck privacycheck privacy-audit pnpm-shim crypt-test lint check-examples typecheck-empty-list-arg-gate http-unavailable-gate todo
 # lang/ is a pinned copy of the lume-core language tree (see lang/PIN).
 # Bump the pin with `make sync-lang`; watch for drift with `make check-sync`.
 # Files listed as host_owned in lang/PIN are never overwritten.

@@ -6,6 +6,18 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **`--check` 拒绝把裸 `[]` 传给具体 list 形参。** `func f(v: float[])` 配 `f([])`
+  以前能过 `--check`、解释器也照跑，但原生后端在 codegen 期才拒绝（「一个函数名
+  只有一个签名」报 `argument 1 of 'f' is a ?[]`），写代码的人拿到的是一句没有
+  修复方向的话。现在检查器先一步给出同样结论，并把写法写进提示
+  （`bind it first: let v: float[] = []`）。规则只认**字面量**形状：`let a = [];`
+  这类元素从未定型的绑定保持放行——检查器区分不了两种形状，编不过的判定留给后端。
+  `lang/typecheck_expr.c` 是 host_owned，core 的同步不会带过来，所以是手工移植的
+  同一份规则，门禁也各存一份（`tests/typecheck-empty-list-arg-gate.sh`，接入
+  `make check`）。
+
 ### Added
 
 - **`docs/TIMESERIES.md` —— 时序存储取舍的取证与结论。** 这是 `TODO.md` 里唯一
