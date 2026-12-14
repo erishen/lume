@@ -194,7 +194,10 @@ jobs:
         # Same set as lume-core/ci.yml's test job: libcrypt, libLLVM and
         # libsqlite3 are all probed by its Makefile; installing only two
         # would build a different interpreter than the one CI tests.
-        run: sudo apt-get update && sudo apt-get install -y libcrypt-dev llvm-dev libsqlite3-dev
+        run: |
+          # The hosted image's packages.microsoft.com apt source started 403ing on 2026-12-14; nothing here uses it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft* /etc/apt/sources.list.d/azure* || true
+          sudo apt-get update && sudo apt-get install -y libcrypt-dev llvm-dev libsqlite3-dev
       - name: Build the sibling lume-core interpreter
         working-directory: lume
         run: make -C ../lume-core -j4

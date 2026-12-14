@@ -65,6 +65,8 @@ jobs:
         run: |
           # Mirror lume-core/ci.yml's Linux deps so the interpreter used to
           # regenerate the baseline is the same build CI verifies.
+          # The hosted image's packages.microsoft.com apt source started 403ing on 2026-12-14; nothing here uses it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft* /etc/apt/sources.list.d/azure* || true
           sudo apt-get update && sudo apt-get install -y libcrypt-dev llvm-dev libsqlite3-dev
           make -C ../lume-core -j4
       - name: "Verify the pin (strict: drift, stale PIN, new lag, registry gaps)"
@@ -178,6 +180,8 @@ jobs:
       - name: Install Linux build deps
         if: runner.os == 'Linux'
         run: |
+          # The hosted image's packages.microsoft.com apt source started 403ing on 2026-12-14; nothing here uses it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft* /etc/apt/sources.list.d/azure* || true
           sudo apt-get update
           sudo apt-get install -y libsqlite3-dev libcrypt-dev m4 \
             libzstd-dev zlib1g-dev liblzma-dev libbrotli-dev
