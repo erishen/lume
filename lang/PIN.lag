@@ -3,19 +3,19 @@
 #   name  upstream-only-line-count  upstream-file-md5
 # check fails when the count grows OR the md5 changes.
 bridge_stub.c 1 258c9e4f0367c00afc78a2f63e46ba2f
-builtins.c 169 780dfd1b38c75a2a36e5bae87610f7c0
-builtins.h 172 ae9e69f9550116816c7bcb173e9c4425
+builtins.c 169 b01ba96235b18313948cfc06efbe7cb0
+builtins.h 172 c176826bd5cbc1d76d40b9a26de3ea71
 builtins_catalog.c 46 8020c1791dada91d0e84cd810a8c1159
-builtins_fs.c 41 019d8d7597682e5f8dff72ca1a27e1da
+builtins_fs.c 41 2c29624462bf558ccf76211d1dd066da
 builtins_http.c 561 c00b086bf2e5a50d09dd5e8c75da74f1
-builtins_internal.h 78 ced09054aa538914d1d006d84d936571
+builtins_internal.h 78 71d242e3eb318bef5e118c2cf23507a1
 builtins_math.c 3341 58e2cb38b4ce0c02af39af858e87eab3
 builtins_sql.c 523 155ba4a360499cae8b56fc331476c5d0
-interp.c 341 197b670054266c23f99d0ff1893cb379
+interp.c 341 26534f05bc2d00623de9b337b1be78cf
 loader.c 5 4987cf832d9e3e78f6de4e6fe7a45eb5
 lume.h 106 ef404df7612ea3df2046b71c52860509
-main.c 431 579cccbf44a77f24905fe879844fbffc
-typecheck.c 156 709e6f65a3261a4c7ffeb6e505f7aef6
+main.c 431 418e0e9dbcb69a1488fedd5b4760f3de
+typecheck.c 156 83c83a350771447592fe69c13ae3e67a
 typecheck_expr.c 35 0425cbd00a14d9b4ab56653bc103f013
 typecheck_stmt.c 70 7bcca4c8e9efd8f5551dd12ea247e241
 value.c 34 0754a5560678c152d67ad5129110b62f
