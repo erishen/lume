@@ -42,7 +42,7 @@ static void usage(const char *prog) {
             "usage: %s [--check|--dump|--watch] [--no-fs] [--no-net] <script.lume>\n"
             "  --check   parse + type check (no side effects)\n"
 "  --no-fs   runtime filesystem lock: read_file/write_file/files/\n"
-"            mkdir/lock_file fail at runtime instead of touching\n"
+"            mkdir/unlink/rename/lock_file fail at runtime instead of touching\n"
 "            the disk (also settable as LUME_NO_FS=1)\n"
 "  --no-net runtime network lock: http_get() fails instead of\n"
 "            opening a socket (also settable as LUME_NO_NET=1)\n"

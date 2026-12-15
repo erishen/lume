@@ -500,6 +500,8 @@ let cookie = get(get(r, "headers", {}), "set-cookie", "");   // 小写键名
 
 | `write_file(path, s)` | 写文件(**原子写**:先写同目录 `.tmp.<pid>` 再 rename,崩溃不会留半截文件);成功 → `true` |
 | `mkdir(path)` | 逐级创建目录(0700),已是目录也返回 `true` |
+| `unlink(path)` | 删除**单个普通文件**:删掉 → `true`,文件不存在或路径是目录 → `false`(有意不提供 rmdir)。走写侧护栏: `--no-fs` / `LUME_FS_RO=1` / `LUME_FS_ROOT` 越界都会报错 |
+| `rename(old, new)` | 重命名/移动普通文件:成功 → `true`,源不存在/目标是目录/**目标已存在**(不覆盖) → `false`;两个端点都过写侧护栏,不能把文件移出 `LUME_FS_ROOT` |
 | `lock_file(path, 等待毫秒?)` | flock 排他锁(文件自动创建 0600;进程死自动释放;同进程再次调用会替换旧锁);拿到 → `true`,超时/失败 → `false` |
 | `unlock_file()` | 释放当前进程持有的 flock 锁 |
 | `tools()` | 已注册工具名列表(本地内建 + DSL `tool` + MCP `<server>/<tool>` + router 代理,排序) |
