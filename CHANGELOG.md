@@ -4,6 +4,18 @@ All notable changes to Lume are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and versions aim for
 [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **GitHub Release 页面的正文改成 `CHANGELOG.md` 里对应那一节。** 与 lume-core 同一
+  处改动：`gh release create --generate-notes` 只列 commit，而本仓的更新说明全写在
+  CHANGELOG.md 里，Release 页面于是只剩一行 `Full Changelog`。新增
+  `scripts/release-notes.py`（按 tag 抽 `## [x.y.z]` 小节，查不到就输出空、调用方
+  回退到 `--generate-notes`；`--prev` 从上一个小节推出 compare 链接的基准版本，
+  不依赖浅克隆里的 tag），`release.yml` 改用 `--notes-file` 并保留
+  `**Full Changelog**` 链接；`make check-version` 顺带断言当前版本能抽出非空正文。
+
 ## [0.16.5] - 2026-12-15
 
 ### Added

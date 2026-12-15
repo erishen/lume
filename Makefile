@@ -912,6 +912,8 @@ check-parity:
 # downloads, so a stale copy silently ships the previous binary.
 check-version:
 	@python3 scripts/check-release-version.py
+	@python3 scripts/release-notes.py "v$(LUME_VERSION)" | grep -q . || \
+	  { echo "release-notes.py printed nothing for v$(LUME_VERSION) - has the CHANGELOG heading drifted?"; exit 1; }
 
 # Re-generate tests/baseline-*.expected with the sibling lume-core
 # interpreter (build it with `make -C ../lume-core` first).  run_all.sh only
