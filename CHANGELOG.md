@@ -4,6 +4,12 @@ All notable changes to Lume are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and versions aim for
 [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **`unlink(path)` / `rename(old, new)` 文件内建（与 lume-core 同步）。** 此前 DSL 只能读/写/建目录，无法删除或重命名文件——`write_file` 内部虽用 rename 做原子写，但没有暴露给脚本层；`lume-lan` / `lume-crm` 只能把「待删清单」返回给宿主 worker 代劳。`unlink` 删单个普通文件（不存在/目录 → `false`，有意不提供 rmdir）；`rename` 移动普通文件，**目标已存在即拒绝**（不覆盖），两个端点都过写侧护栏 `--no-fs` / `LUME_FS_RO=1` / `LUME_FS_ROOT`（不能把文件移出根目录）。注册链齐全：`lang/builtins_fs.c` 实现 + `builtins_internal.h`/`builtins.c`/`builtins.h` 包装 + `interp.c` seed + `typecheck.c` 名称/arity；`make check` 与 `make check-parity` 全绿（两树都已加，无需改 allowlist）。`docs/LUME.md` 文件内建表与 `--no-fs` 帮助文本同步。
+
 ## [0.16.4] - 2026-12-13
 
 ### Fixed
