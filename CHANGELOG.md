@@ -6,6 +6,15 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **发版不再可能给同一个 tag 留下两个 Release 对象。** 矩阵腿各自
+  `gh release create ... || true`，同一瞬间通过守卫时 GitHub 两个都接受
+  （lume-core v0.16.8 就是这么多出一个空 Release 的）。创建移到独立
+  `release-init` job（仅 tag、`contents: write`），腿只上传；`build` 改为
+  `needs: [verify, gate-test, gate-asan, release-init]` 并显式 `if` 判三个门的结果，
+  PR 上照样跑。`finalize` 增加只读断言：该 tag 的 Release 必须恰好一个。
+
 ### Changed
 
 - **GitHub Release 页面的正文改成 `CHANGELOG.md` 里对应那一节。** 与 lume-core 同一
