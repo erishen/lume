@@ -197,6 +197,13 @@ CORE_ONLY_NAMES = {"rt.c", "server.h", "sql_guard_internal.h",
                    # nothing else: the runtime shim is core-only already, and
                    # lang/ has no native backend to build it into.
                    "rt_parts.h",
+                   # lume-core's SSRF gate (v0.16.10): a static-inline header
+                   # shared by the interpreter's http builtins and the native
+                   # bridge. lang/builtins_http.c is host-owned and carries its
+                   # own copy of the same checks (ipv4_is_private / ip_is_private
+                   # / host_resolves_private), so nothing here is owed a merge —
+                   # the host never includes this header.
+                   "http_ssrf.h",
                    }
 
 GREEN = "\033[32m"
