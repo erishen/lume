@@ -204,6 +204,15 @@ CORE_ONLY_NAMES = {"rt.c", "server.h", "sql_guard_internal.h",
                    # / host_resolves_private), so nothing here is owed a merge —
                    # the host never includes this header.
                    "http_ssrf.h",
+                   # lume-core's LAN peer / message-bus builtins (core
+                   # 2726482): the host has no builtins_peer.c, no `peer`
+                   # registration and no listener of its own, and a server
+                   # binary gaining an ungated node-to-node surface is not a
+                   # sync decision — it needs the same fail-closed gate review
+                   # the P14 spawn entry above documents. Until then the peer
+                   # registration delta in lang/PIN.lag's host-owned files is
+                   # accepted upstream-only drift on purpose.
+                   "builtins_peer.c",
                    }
 
 GREEN = "\033[32m"
