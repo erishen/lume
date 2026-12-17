@@ -213,6 +213,14 @@ CORE_ONLY_NAMES = {"rt.c", "server.h", "sql_guard_internal.h",
                    # registration delta in lang/PIN.lag's host-owned files is
                    # accepted upstream-only drift on purpose.
                    "builtins_peer.c",
+                   # lume-core's task-delegation builtins (core 1c19e8e):
+                   # same shape as peer above — interpreter-only, gated behind
+                   # --delegate / LUME_DELEGATE=1, and it writes task records to
+                   # DELEGATE_TASK_DIR. The host has no builtins_delegate.c, no
+                   # `delegate_*` entry and no task directory; adopting it is a
+                   # separate fail-closed review (opt-in gate + hex-only task id
+                   # + where the records land), not a sync side effect.
+                   "builtins_delegate.c",
                    }
 
 GREEN = "\033[32m"

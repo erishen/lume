@@ -66,6 +66,21 @@
 #     response path, then also refreshes lang/PIN.lag and replaces the P18
 #     mirror section in TODO.md. See lume-core/TODO.md P18 for the decision.
 #
+#   - peer_send / peer_verify / peer_node / peer_nonce (core 2726482) and
+#     delegate_submit / delegate_observe / delegate_status (core 1c19e8e) are
+#     lume-core-only by the same decision (a) as spawn: each is an
+#     interpreter-only surface behind its own opt-IN gate (--peer /
+#     LUME_PEER=1 and --delegate / LUME_DELEGATE=1), registered solely in
+#     interp.c + typecheck + builtins (no codegen_call.c or BUILTINS[]
+#     entry, so --compile-text says "call to unknown function"), and neither
+#     has a native emitter. peer_* speaks HMAC-signed plaintext to other
+#     nodes; delegate_* writes task records under DELEGATE_TASK_DIR and
+#     calls an external executor. A server binary inherits an ungated
+#     node-to-node dialer and a plaintext task ledger by copying the chain,
+#     so no merge until the host lands equivalent fail-closed gates; the
+#     core-only classification lives in scripts/sync-lang.py's
+#     CORE_ONLY_NAMES next to builtins_peer.c / builtins_delegate.c.
+#
 # host-only names are host additions that core does not carry.
 #
 # Regenerate after an intentional change:
@@ -187,6 +202,13 @@ variance
 win_rate
 z_pvalue
 z_test
+delegate_observe
+delegate_status
+delegate_submit
+peer_node
+peer_nonce
+peer_send
+peer_verify
 
 [host-only]
 rsi_cutler
