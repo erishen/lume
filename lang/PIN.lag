@@ -14,7 +14,7 @@ builtins_sql.c 523 155ba4a360499cae8b56fc331476c5d0
 interp.c 379 708f8d08615248e01436eea9ec5c6677
 loader.c 5 4987cf832d9e3e78f6de4e6fe7a45eb5
 lume.h 112 41fdb1c10e62dea8b5c8af9c69fa1443
-main.c 472 08d3d9ff682a66a2f462a8fe132d6780
+main.c 479 8f93ba14d8f8b37e6baa52159d25b241
 typecheck.c 168 644eb7f3be7dbe57eda50fd1c8f9c463
 typecheck_expr.c 35 0425cbd00a14d9b4ab56653bc103f013
 typecheck_stmt.c 70 7bcca4c8e9efd8f5551dd12ea247e241
