@@ -6,6 +6,15 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **改 `Makefile` 里的 `LUME_VERSION` 之后 `make all` 不重编，`--version` 还报旧号。**
+  版本号与各特性宏都是从 `CFLAGS` 灌进二进制的，而 make 看不见变量变化：0.16.6
+  升版时对象全部被判“最新”，`bin/lume --version` 依旧打 `0.16.5` —— 一条看起来
+  绿了的发版。`build/%.o` 的两条规则（POSIX 与 Windows 分支）都把 `Makefile` 列进
+  依赖，与 lume-core 对齐；代价是改 Makefile 会全量重编（约 40 秒）。验证方式是
+  升号 → 重编 → 打 `0.16.7`、退回 → 重编 → 打 `0.16.6`。
+
 ## [0.16.6] - 2026-12-18
 
 ### Fixed

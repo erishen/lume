@@ -317,8 +317,13 @@ build: ;
 bin: ;
 endif
 
+# Makefile 本身是每个对象的依赖：`LUME_VERSION` / 各特性宏都是从 CFLAGS 里
+# 灌进二进制的，而 make 看不见变量变化 —— 2026-12-18 升 0.16.6 时 `make all`
+# 什么也没重编，`bin/lume --version` 依旧报 0.16.5，一条"看起来绿了"的发版。
+# lume-core 同样把 Makefile 列进对象依赖（那边是 HAVE_LIBLLVM 与
+# LUME_CORE_VERSION 同类），这里对齐；代价只是改 Makefile 会全量重编（约 40 秒）。
 ifeq ($(strip $(IS_WINDOWS)),)
-build/%.o: lang/%.c lang/lume.h | build $(AH_LIB)
+build/%.o: lang/%.c lang/lume.h Makefile | build $(AH_LIB)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
 else
@@ -330,7 +335,7 @@ else
 #   /bin/sh: -c: line 2: syntax error: unexpected end of file from `if'
 # 收场 —— Windows (MSYS2) CI 41837945030 实证, 自 vendored-regex 分支引入
 # 起就没有一台 CI 真正编译过这个分支。
-build/%.o: lang/%.c lang/lume.h | build
+build/%.o: lang/%.c lang/lume.h Makefile | build
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
 endif
