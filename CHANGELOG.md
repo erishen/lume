@@ -6,6 +6,8 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.16.6] - 2026-12-18
+
 ### Fixed
 
 - **发版不再可能给同一个 tag 留下两个 Release 对象。** 矩阵腿各自
