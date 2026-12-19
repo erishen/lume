@@ -367,6 +367,14 @@ ifeq ($(strip $(IS_WINDOWS)),)
 GC_KNOBS_GATE := gc-knobs-gate
 endif
 
+# Ctrl+Click 内置函数 → C 实现：用扩展自己的扫描器（lume-symbols.js）验证每个
+# 内建都能落到真实文件/行。2026-12-19 前它写死 root/src/（源码在 lang/），140 个
+# 内建的全跳都是 null 且无人察觉。需要 node；没有就跳过，不让 `check` 变红。
+EDITOR_JUMP_GATE :=
+ifeq ($(shell command -v node >/dev/null 2>&1 && echo yes),yes)
+EDITOR_JUMP_GATE := editor-jump-gate
+endif
+
 # `lint` is a POSIX-only prerequisite, same shape as the gates above. The
 # Windows branch of SRCS swaps in bridge stubs and the vendored BSD regex, and
 # MSYS2's -Wstrict-prototypes / -Wshadow fire all over that vendored code --
@@ -379,7 +387,7 @@ else
     CHECK_LINT := lint
 endif
 
-check: all $(CHECK_LINT) crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) $(GC_KNOBS_GATE) builtins-doc-gate progressive-map-gate typecheck-empty-list-arg-gate check-examples
+check: all $(CHECK_LINT) crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) $(GC_KNOBS_GATE) builtins-doc-gate $(EDITOR_JUMP_GATE) progressive-map-gate typecheck-empty-list-arg-gate check-examples
 
 # The interpreter half of `check`, split out so a lane that cannot build the
 # whole gate (Linux CI builds with WERROR=1 in the test job and has no
@@ -427,6 +435,11 @@ gc-knobs-gate: all
 # noticing that Ctrl+Click is lying. Pure python: same assumption as check-sync.
 builtins-doc-gate:
 	@python3 editor/lume-vscode/scripts/gen-builtins.py --check
+
+# builtins.lume 里每个内建都能跳到 C 实现（文件存在 + 行是定义行）。和上面那条
+# 互补：doc-gate 管「清单与注册表一致」，这条管「跳转真的落地」。
+editor-jump-gate:
+	@node editor/lume-vscode/scripts/check-jump.js
 
 # Windows lane regression for the host mirror of the 2026-11-09 diagnostic
 # fix: the five HTTP verbs must fail clearly, and the P17 SSE names must stay
@@ -903,7 +916,7 @@ asan: $(ASAN_TARGET) tests/smoke-bin-asan tests/tools-bin-asan tests/warmup-leak
 todo:
 	@grep -n '^ *- \[ \]' TODO.md || echo "TODO.md: nothing pending"
 
-.PHONY: all check dump dev dev-minimal invest invest-watch demo-sqlite demo-sqlite-watch query-demo query-demo-watch modules modules-watch modules-ui modules-ui-watch abac abac-watch react-ssr react-ssr-watch hub hub-watch run ui ui-items vsix image image-push test clean asan warmup-leakcheck sync-lang sync-lang-force check-sync check-parity check-version check-baseline treecheck deepcheck privacycheck privacy-audit pnpm-shim crypt-test lint check-examples typecheck-empty-list-arg-gate http-unavailable-gate gc-knobs-gate builtins-doc-gate todo
+.PHONY: all check dump dev dev-minimal invest invest-watch demo-sqlite demo-sqlite-watch query-demo query-demo-watch modules modules-watch modules-ui modules-ui-watch abac abac-watch react-ssr react-ssr-watch hub hub-watch run ui ui-items vsix image image-push test clean asan warmup-leakcheck sync-lang sync-lang-force check-sync check-parity check-version check-baseline treecheck deepcheck privacycheck privacy-audit pnpm-shim crypt-test lint check-examples typecheck-empty-list-arg-gate http-unavailable-gate gc-knobs-gate builtins-doc-gate editor-jump-gate todo
 # lang/ is a pinned copy of the lume-core language tree (see lang/PIN).
 # Bump the pin with `make sync-lang`; watch for drift with `make check-sync`.
 # Files listed as host_owned in lang/PIN are never overwritten.

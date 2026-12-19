@@ -118,30 +118,62 @@ function findSourceRoots(bases, maxDepth) {
   return hits;
 }
 
-// 在内置名对应的 C 源码里找实现：优先 `native_<name>(` 定义（static 或非
-// static，如 builtins_hof.c 的 void native_map），退回 `Value b_<name>(`
-// （wrapper 或直接实现，如 b_run）。两遍扫描避免 wrapper 与 native 跨文件
-// 先后干扰。返回 { file, line }。
-function findNativeLine(lumeRoot, name) {
-  const first = scanForNative(lumeRoot, '^(static\\s+)?void native_' + name + '\\(');
-  if (first) return first;
-  return scanForNative(lumeRoot, '^Value b_' + name + '\\(');
-}
-
+// 在内置名对应的 C 源码里找实现，返回 { file, line, path }（path 相对仓库根，
+// 供 extension 拼绝对路径；旧版只回 file 名，扩展却拼 root/src/ 于是全 null）。
+// 目录：lang/ 是现在的布局，src/ 只留作旧布局兼容——之前这里写死 src/，而仓库
+// 早已搬到 lang/，导致 Ctrl+Click 内置函数跳到 C 一直静默失效。
+// 后缀：.c 与 .inc（gbdt_* 的实现在 builtins_math_gbdt.inc）。
 function scanForNative(lumeRoot, pattern) {
   const fs = require('fs');
   const path = require('path');
-  const dir = path.join(lumeRoot, 'src');
-  let files;
-  try { files = fs.readdirSync(dir); } catch (e) { return null; }
   const re = new RegExp(pattern);
-  for (const f of files) {
-    if (!f.endsWith('.c')) continue;
-    let lines;
-    try { lines = fs.readFileSync(path.join(dir, f), 'utf8').split('\n'); } catch (e) { continue; }
-    for (let i = 0; i < lines.length; i++) {
-      if (re.test(lines[i].trim())) return { file: f, line: i };
+  for (const sub of ['lang', 'src']) {
+    const dir = path.join(lumeRoot, sub);
+    let files;
+    try { files = fs.readdirSync(dir); } catch (e) { continue; }
+    for (const f of files.sort()) {
+      if (!f.endsWith('.c') && !f.endsWith('.inc')) continue;
+      let lines;
+      try { lines = fs.readFileSync(path.join(dir, f), 'utf8').split('\n'); } catch (e) { continue; }
+      for (let i = 0; i < lines.length; i++) {
+        if (re.test(lines[i].trim())) return { file: f, line: i, path: sub + '/' + f };
+      }
     }
+  }
+  return null;
+}
+
+// 注册表里的 {"name", b_xxx}：别名（如 {"regex", b_str_match}）本身没有
+// native_<name>，必须顺着 bfunc 再找一轮，否则只有 wrapper 层可跳。
+const _bfuncCache = new Map();
+function bfuncOf(lumeRoot, name) {
+  const key = lumeRoot + '\u0000' + name;
+  if (_bfuncCache.has(key)) return _bfuncCache.get(key);
+  const fs = require('fs');
+  const path = require('path');
+  let found = null;
+  for (const sub of ['lang', 'src']) {
+    let text;
+    try { text = fs.readFileSync(path.join(lumeRoot, sub, 'interp.c'), 'utf8'); } catch (e) { continue; }
+    const m = text.match(new RegExp('\\{"' + name + '",\\s*(b_[A-Za-z0-9_]+)\\}'));
+    if (m) { found = m[1]; break; }
+  }
+  _bfuncCache.set(key, found);
+  return found;
+}
+
+// 顺序：native_<name> → native_<bfunc>（别名）→ b_<name> wrapper → b_<bfunc>。
+// 真实现优先，wrapper 只在找不到函数体时兜底。
+function findNativeLine(lumeRoot, name) {
+  const bfunc = bfuncOf(lumeRoot, name);
+  const stem = bfunc && bfunc.indexOf('b_') === 0 ? bfunc.slice(2) : null;
+  const tries = ['^(static\\s+)?void native_' + name + '\\('];
+  if (stem && stem !== name) tries.push('^(static\\s+)?void native_' + stem + '\\(');
+  tries.push('^Value b_' + name + '\\(');
+  if (stem && stem !== name) tries.push('^Value b_' + stem + '\\(');
+  for (const p of tries) {
+    const hit = scanForNative(lumeRoot, p);
+    if (hit) return hit;
   }
   return null;
 }

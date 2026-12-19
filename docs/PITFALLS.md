@@ -188,6 +188,9 @@ import 同名、import 与用户声明（`let`/`func`）同名。注意：遮蔽
 - 跨文件只认 `import "…" as ns` 映射，别名转发（如 `let db = data; db.x`）跳不动；
 - 字符串/注释里的 `//`、`{}` 会干扰行级解析（多数自平衡，偶发误判只影响跳转）；
 - 用户定义的同名符号会覆盖内置函数跳转（期望行为）。
+- 内置 → C 实现的落点是 `lang/*.c` / `*.inc`（`builtins_math_gbdt.inc` 也是），别名
+  （如 `regex` → `b_str_match`）会顺着 `interp.c` 注册表找到真实现 `native_str_match`，
+  不再停在一行 `vm_native` wrapper 上。`make editor-jump-gate` 逐条验证 140 个都能落地。
 
 不影响编译与运行——`make check` 才是权威校验。
 

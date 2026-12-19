@@ -29,6 +29,13 @@ All notable changes to Lume are documented here. The format follows
   （默认 `2 × WORKERS`，硬顶 64）/ `POOL_BURST_IDLE_SECONDS` / `WORKER_MAX_REQUESTS` 与两个
   GC 旋钮的默认值、`0` 的语义，并写明内存最坏情况要按 `WORKERS_MAX × 堆` 估；内建函数表补
   `vm_stats()` 一行的字段与用法（按 `pid` 看、别 `sum`、非 Linux `rss_bytes` 为 0）。
+- **编辑器 Ctrl+Click 内置函数 → C 实现整条链修好**：`lume-symbols.js` 的
+  `scanForNative` 写死 `root/src/`，而源码早在 `lang/`，于是 140 个内置的跳转全部
+  返回 null（编辑器不报错、编译不报错，只有人真去点才会发现）。现在扫 `lang/`（`src/`
+  留作旧布局兼容）、`.c` 与 `.inc` 都收，返回相对仓库根的 `path` 由 `extension.js`
+  直接拼接；别名顺着 `interp.c` 注册表的 `bfunc` 解析（`regex` → `native_str_match`），
+  不再停在 `vm_native` wrapper。新增 `make editor-jump-gate`（node，缺 node 跳过）
+  逐条验证 140/140 落到真实定义行。
 - `editor/lume-vscode/builtins.lume` 的 89 个「自动条目」全部升级成精讲条目（140/140）：
   每个内建都写清参数语义、返回形态（等长输出 + 前置 NaN、`n-1` 长度）与单位约定
   （`pct_change` / `max_drawdown` / `calmar_ratio` 用百分数，`cumulative_return` 用小数），

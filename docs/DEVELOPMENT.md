@@ -91,7 +91,7 @@ VS Code 扩展 `editor/lume-vscode/` 提供 `.lume` 的完整编辑体验：
 | 注释与括号 | `//` `/* */` 注释、`{}()[]` 自动配对（language-configuration） |
 | 跳转到定义 | 同文件 `func`/`let`；跨文件 `ns.name` 按 `import … as` 解析到 `export`；内置函数直达 **C 实现**（Peek 里同时给 `builtins.lume` 文档声明） |
 | 大纲符号 | 顶层 `func`/`let`（含 `export`）；函数体/tool 体/路由体内的局部变量不收录 |
-| 内置函数文档 | `builtins.lume`（140 个，全部带行为说明：签名 + 边界 + 返回形态 + 实现位置），由 `scripts/gen-builtins.py` 从 `bridge_seed_builtins()` 注册表生成——签名取 `typecheck.c` 的 arity 表、实现位置从 `lang/*.c|*.inc` 里找定义。加内置后重跑即可，**忘了重跑会被 `make builtins-doc-gate`（已挂进 `make check` 与 `make check-sync`）拦下** |
+| 内置函数文档 | `builtins.lume`（140 个，全部带行为说明：签名 + 边界 + 返回形态 + 实现位置），由 `scripts/gen-builtins.py` 从 `bridge_seed_builtins()` 注册表生成——签名取 `typecheck.c` 的 arity 表、实现位置从 `lang/*.c|*.inc` 里找定义。加内置后重跑即可，**忘了重跑会被 `make builtins-doc-gate`（已挂进 `make check` 与 `make check-sync`）拦下**。另有一条 `make editor-jump-gate`（需 node，缺 node 自动跳过）用扩展自己的扫描器验证每个内建都能跳到 `lang/*.c`（或 `*.inc`）里真实存在的定义行——2026-12-19 之前扩展把 C 目录写死成 `src/`，140 个内置的 Ctrl+Click 全是 null，两条门禁合起来才管住「清单一致」+「跳转落地」 |
 
 内置函数跳 C 实现需要定位 lume 仓库根：优先 `lume.sourceRoot` 设置，
 未配置时在工作区自动探测（BFS 深度 3，目录名含 `lume` 优先）。

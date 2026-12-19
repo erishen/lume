@@ -18,6 +18,15 @@ All notable changes to the Lume VS Code extension are documented here.
 
 ### Fixed
 
+- Ctrl+Click on a builtin never reached C: `scanForNative` hard-coded
+  `root/src/`, but the sources moved to `lang/` long ago, so `findNativeLine`
+  returned null for all 140 builtins — the editor stayed silent about it.
+  It now searches `lang/` (with `src/` kept as legacy) for `.c` *and* `.inc`,
+  returns a root-relative `path` that `extension.js` joins without inventing a
+  directory, and resolves aliases through the `interp.c` registry
+  (`regex` → `b_str_match` → `native_str_match`) before falling back to the
+  `b_` wrapper. `make editor-jump-gate` (node; skipped when absent) keeps it
+  honest: it requires all 140 to resolve to a real definition line.
 - `builtins.lume` had drifted to 51 of the 140 builtins the host registers: the
   generator required a hand-written description for every name and refused to
   run otherwise, so adding a builtin silently left Ctrl+Click pointing at a

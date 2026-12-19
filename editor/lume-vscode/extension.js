@@ -40,7 +40,9 @@ function resolveSourceRoot() {
   return _sourceRoot;
 }
 
-// 内置函数 → C 实现位置（native_<name> / b_<name>，结果缓存）
+// 内置函数 → C 实现位置（native_<name> / b_<name>，结果缓存）。
+// hit.path 是相对仓库根的路径（lang/xxx.c 或 lang/xxx.inc），不要在这里再拼
+// 目录名——旧代码写死 root/src/，而 C 源码在 lang/，于是整条跳转链静默失效。
 function builtinImplLocation(name) {
   if (_implCache.has(name)) return _implCache.get(name);
   const root = resolveSourceRoot();
@@ -49,7 +51,7 @@ function builtinImplLocation(name) {
     const hit = sym.findNativeLine(root, name);
     if (hit) {
       loc = new vscode.Location(
-        vscode.Uri.file(path.join(root, 'src', hit.file)),
+        vscode.Uri.file(path.join(root, hit.path || hit.file)),
         new vscode.Position(hit.line, 0)
       );
     }
