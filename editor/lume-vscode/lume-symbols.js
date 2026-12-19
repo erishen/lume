@@ -123,16 +123,18 @@ function findSourceRoots(bases, maxDepth) {
 // 目录：lang/ 是现在的布局，src/ 只留作旧布局兼容——之前这里写死 src/，而仓库
 // 早已搬到 lang/，导致 Ctrl+Click 内置函数跳到 C 一直静默失效。
 // 后缀：.c 与 .inc（gbdt_* 的实现在 builtins_math_gbdt.inc）。
-function scanForNative(lumeRoot, pattern) {
+function scanForNative(lumeRoot, pattern, opts) {
   const fs = require('fs');
   const path = require('path');
   const re = new RegExp(pattern);
+  const skipBuiltins = !!(opts && opts.skipBuiltins);
   for (const sub of ['lang', 'src']) {
     const dir = path.join(lumeRoot, sub);
     let files;
     try { files = fs.readdirSync(dir); } catch (e) { continue; }
     for (const f of files.sort()) {
       if (!f.endsWith('.c') && !f.endsWith('.inc')) continue;
+      if (skipBuiltins && f === 'builtins.c') continue;
       let lines;
       try { lines = fs.readFileSync(path.join(dir, f), 'utf8').split('\n'); } catch (e) { continue; }
       for (let i = 0; i < lines.length; i++) {
@@ -171,9 +173,13 @@ function findNativeLine(lumeRoot, name) {
   if (stem && stem !== name) tries.push('^(static\\s+)?void native_' + stem + '\\(');
   tries.push('^Value b_' + name + '\\(');
   if (stem && stem !== name) tries.push('^Value b_' + stem + '\\(');
-  for (const p of tries) {
-    const hit = scanForNative(lumeRoot, p);
-    if (hit) return hit;
+  // 同名双定义（http_* 在 builtins.c 有桩、在 builtins_http.c 有真实现，
+  // 由 LUME_HAS_HTTP 二选一编译）先跳过 builtins.c 找真实现，再回头兜底。
+  for (const skip of [true, false]) {
+    for (const p of tries) {
+      const hit = scanForNative(lumeRoot, p, { skipBuiltins: skip });
+      if (hit) return hit;
+    }
   }
   return null;
 }

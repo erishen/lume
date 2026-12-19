@@ -170,10 +170,22 @@ import 同名、import 与用户声明（`let`/`func`）同名。注意：遮蔽
   输入等长、不足窗口的前缀填 `NaN`（方便直接和价格画在一起）；唯一例外是
   `pct_change`，长度是 `n-1`。`ewma` 用首值作种子，所以没有前置 NaN。
 
-### HTTP 客户端内建在当前构建里是桩
-`http_get/post/put/patch/delete` 都指向 `native_http_unavailable`：本仓默认构建没有编
-`LUME_HAS_HTTP`，调用直接报 `http_* unavailable`。`tests/http-unavailable-gate.sh` 就是
-钉住这个行为的——服务端要发外部请求，走 host 侧能力，别在 `.lume` 里写 HTTP 客户端。
+### 出站 HTTP 内建真能用，但默认拒绝内网
+`http_get/post/put/patch/delete(url[, opts])` 的实现在 `lang/builtins_http.c`（裸 socket +
+手写 HTTP/1.1，libssl 只负责 TLS 那一层），返回 `{ok, status, body, err}`，`opts` 支持
+`headers` / `timeout`（默认 10s）/ `max_bytes`（默认 16KiB）/ `allow_private`。POSIX 构建
+默认 `LUME_HAS_HTTP=1`；只有 Windows 构建编成 0 时才退化成 `http_* unavailable` 桩。
+
+- **默认拒绝回环/私有/链路本地/云元数据地址**（`127.0.0.1` 也拒），要打本机服务必须
+  `allow_private: true`——给本地看板/自测用，开了它这个内建就挡不住指向本机的请求。
+- https 需要编译期探测到 libssl，缺了报 `needs libssl`，不会静默降明文；
+  代理跟随 `https_proxy`/`http_proxy`/`NO_PROXY`，`LUME_HTTP_PROXY` 强制覆盖。
+- 301/302/303 把带 body 的方法降级成 GET 并丢 Content-Length，307/308 保留方法与 body；
+  重定向最多 5 跳且逐跳重校验地址。
+
+实测（2026-12-19，本机）：`http_get("https://example.com")` → `ok=true status=200`；
+`http_get("http://127.0.0.1:10093/")` → `ok=false err=… private/reserved address`，
+加 `{allow_private:true}` → 200。写抓取自测脚本时别把这两条搞反。
 
 ### `read_stdin()` 默认只读一行
 不带参数时读到第一个 `\n` 就停（CLI 逐行处理的语义）；要整个 stdin 必须

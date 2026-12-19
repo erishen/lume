@@ -12,8 +12,8 @@ All notable changes to the Lume VS Code extension are documented here.
   `max_drawdown` / `calmar_ratio` are percent, `cumulative_return` is a
   fraction) and hard edges worth knowing — `read_stdin()` stops at the first
   newline unless called with `"all"`, `annualized_return()` is a per-step
-  geometric factor rather than `× 252`, `http_*` are `native_http_unavailable`
-  stubs in this build. Auto entries remain only as the fallback for builtins
+  geometric factor rather than `× 252`, `http_*` refuse private/loopback targets
+  unless `allow_private` is set (and are stubs only in the Windows lane). Auto entries remain only as the fallback for builtins
   added later.
 
 ### Fixed

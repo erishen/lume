@@ -25,6 +25,12 @@ const DEF_RE = /\b(?:native_[a-z_0-9]+|b_[a-z_0-9]+)\s*\(/;
 
 const text = fs.readFileSync(BUILTINS, 'utf8');
 const names = [...text.matchAll(/^func ([a-z_][a-z0-9_]*)\(/gm)].map((m) => m[1]);
+// 生成器写在行尾的 `// 实现: lang/xxx.c` 也得和实际跳转一致，否则「文档说 A、
+// 跳转到 B」——这一类漂移光看两边各自都自洽，只有并排比才看得出来。
+const hints = {};
+for (const m of text.matchAll(/^func ([a-z_][a-z0-9_]*)\([^)]*\) \{\}  \/\/ 实现: (\S+)/gm)) {
+  hints[m[1]] = m[2];
+}
 if (names.length === 0) {
   console.error('check-jump: builtins.lume 里没扫到 func 声明，文件坏了？');
   process.exit(1);
@@ -45,6 +51,10 @@ for (const name of names) {
   const line = (fs.readFileSync(abs, 'utf8').split('\n')[hit.line] || '').trim();
   if (!DEF_RE.test(line)) {
     bad.push(`${name}: ${hit.path}:${hit.line + 1} 不是定义行（${line.slice(0, 60)}）`);
+    continue;
+  }
+  if (hints[name] && hints[name] !== hit.path) {
+    bad.push(`${name}: 注释说 ${hints[name]}，跳转落到 ${hit.path}`);
   }
 }
 

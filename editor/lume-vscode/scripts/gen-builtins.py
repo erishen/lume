@@ -59,19 +59,23 @@ for _f in sorted(glob.glob(os.path.join(ROOT, "lang", "*.c")) +
 # 真实实现优先：b_xxx 常只是 builtins.c 里的 vm_native 包装，真正的 native_xxx 在
 # builtins_fs/hof/sql/catalog.c；跳转要落到有函数体的那个文件（24 个入口踩这个坑）。
 _impl_of_native = {}
+_native_defs = {n: [] for n in names}
 for _f in sorted(glob.glob(os.path.join(ROOT, "lang", "*.c")) +
                  glob.glob(os.path.join(ROOT, "lang", "*.inc"))):
     _t = open(_f, encoding="utf-8").read()
     for _n in names:
-        if _n in _impl_of_native:
-            continue
         if re.search(r"\b(?:static\s+)?(?:Value|void)\s+native_%s\s*\(" % re.escape(_n), _t):
-            _impl_of_native[_n] = os.path.relpath(_f, ROOT)
+            _native_defs[_n].append(os.path.relpath(_f, ROOT))
+for _n, _fs in _native_defs.items():
+    if not _fs:
+        continue
+    # builtins.c 里的 native_* 多是包装/桩（http_* 的可用实现在 builtins_http.c，
+    # 两处同名但由 LUME_HAS_HTTP 二选一编译），只有一个才用 builtins.c。
+    _real = [f for f in _fs if f != "lang/builtins.c"]
+    _impl_of_native[_n] = (_real or _fs)[0]
 
 
 def _impl(name, bfunc):
-    if name in IMPL:
-        return IMPL[name]
     if name in _impl_of_native:
         return _impl_of_native[name]
     return _impl_of_bfunc.get(bfunc, "lang/（未定位）")
@@ -102,7 +106,7 @@ if os.path.exists(_allow):
         if _sec == "host-only" and _line and not _line.startswith("#"):
             _host_only.add(_line.split()[0])
 
-# ---- 每个函数的：签名 / 实现文件 / 详细说明 ----
+# ---- 每个函数的：签名 / 详细说明（实现文件自动定位，不再手写覆盖表）----
 SIG = {
     "run": "run(file)", "print": "print(value)", "str": "str(value)",
     "int": "int(value, fallback)", "float": "float(value, fallback)",
@@ -128,41 +132,6 @@ SIG = {
     "min": "min(...)", "max": "max(...)",
 }
 
-IMPL = {
-    # builtins.c（核心/集合/JSON/时间）
-    "print": "lang/builtins.c", "str": "lang/builtins.c", "int": "lang/builtins.c",
-    "float": "lang/builtins.c", "bool": "lang/builtins.c", "string": "lang/builtins.c",
-    "stringify": "lang/builtins.c", "len": "lang/builtins.c", "keys": "lang/builtins.c",
-    "get": "lang/builtins.c",
-    "replace": "lang/builtins_str.c", "json": "lang/builtins.c", "push": "lang/builtins.c",
-    "try": "lang/builtins.c", "now": "lang/builtins.c",
-    # builtins_hof.c（高阶函数）
-    "range": "lang/builtins_hof.c", "map": "lang/builtins_hof.c",
-    "filter": "lang/builtins_hof.c", "reduce": "lang/builtins_hof.c",
-    # builtins_fs.c（文件系统/环境）
-    "env": "lang/builtins_fs.c", "files": "lang/builtins_fs.c",
-    "read_file": "lang/builtins_fs.c", "write_file": "lang/builtins_fs.c",
-    "mkdir": "lang/builtins_fs.c", "lock_file": "lang/builtins_fs.c",
-    "unlock_file": "lang/builtins_fs.c", "strftime": "lang/builtins_fs.c",
-    "put": "lang/builtins_fs.c",
-    # builtins_sql.c（数据库）
-    "sql_query": "lang/builtins_sql.c", "sql_write": "lang/builtins_sql.c",
-    # builtins_catalog.c（工具/技能/MCP）
-    "tools": "lang/builtins_catalog.c", "skills": "lang/builtins_catalog.c",
-    "mcps": "lang/builtins_catalog.c", "discovery_endpoints": "lang/builtins_catalog.c",
-    "catalog": "lang/builtins_catalog.c",
-    # builtins_crypt.c（口令哈希）
-    "crypt_sha512": "lang/builtins_crypt.c",
-    # builtins_math.c（数值）
-    "abs": "lang/builtins_math.c", "sqrt": "lang/builtins_math.c",
-    "exp": "lang/builtins_math.c", "log": "lang/builtins_math.c",
-    "ln": "lang/builtins_math.c", "pow": "lang/builtins_math.c",
-    "floor": "lang/builtins_math.c", "ceil": "lang/builtins_math.c",
-    "round": "lang/builtins_math.c", "min": "lang/builtins_math.c",
-    "max": "lang/builtins_math.c",
-    # 其他
-    "run": "lang/interp.c", "el": "lang/vdom.c", "render": "lang/vdom.c", "html": "lang/vdom.c",
-}
 
 DOC = {
     "run": ("运行/导入另一份 .lume 文件（在 server 环境外使用）。",
@@ -284,8 +253,9 @@ SIG.update({
     "read_stdin": "read_stdin(mode)", "vm_stats": "vm_stats()",
     "unlink": "unlink(path)", "rename": "rename(old, new)", "sort": "sort(list)",
     "multipart": "multipart(body, content_type)",
-    "http_get": "http_get(url)", "http_post": "http_post(url)", "http_put": "http_put(url)",
-    "http_patch": "http_patch(url)", "http_delete": "http_delete(url)",
+    "http_get": "http_get(url, opts)", "http_post": "http_post(url, opts)",
+    "http_put": "http_put(url, opts)",
+    "http_patch": "http_patch(url, opts)", "http_delete": "http_delete(url, opts)",
     "normcdf": "normcdf(x)", "erf": "erf(x)", "gamma": "gamma(x)", "lgamma": "lgamma(x)",
     "igamma": "igamma(a, x)", "ibeta": "ibeta(a, b, x)",
     "tdist_cdf": "tdist_cdf(t, df)", "chisq_cdf": "chisq_cdf(x, df)",
@@ -360,11 +330,11 @@ DOC.update({
 
     # 表单与 HTTP 客户端
     "multipart": "解析 multipart/form-data：body + content_type → list，每项 {name, filename, type, body}；boundary 缺失或格式错报 parse failed。",
-    "http_get": "HTTP 客户端内建。本仓默认构建没有 LUME_HAS_HTTP，调用直接报 http_* unavailable（tests/http-unavailable-gate.sh 守着）；要真发请求得用 host 侧能力或编译期打开。",
-    "http_post": "同 http_get：默认构建是 native_http_unavailable 桩，直接报错，不是可用 HTTP。",
-    "http_put": "同 http_get：默认构建是 native_http_unavailable 桩，直接报错，不是可用 HTTP。",
-    "http_patch": "同 http_get：默认构建是 native_http_unavailable 桩，直接报错，不是可用 HTTP。",
-    "http_delete": "同 http_get：默认构建是 native_http_unavailable 桩，直接报错，不是可用 HTTP。",
+    "http_get": "出站 HTTP GET（lang/builtins_http.c，裸 socket + 手写 HTTP/1.1）→ {ok, status, body, err, headers}：headers 是最后一跳的响应头，键名统一小写、同名头用逗号加空格连接。opts：headers(map)、timeout(秒，默认 10)、max_bytes(默认 16KiB)、allow_private(bool)。默认拒绝回环/私有/链路本地/云元数据地址（打本机服务必须 allow_private:true）；最多 5 跳重定向，逐跳重校验；https 需 libssl（缺了报 needs libssl，不降明文）；跟随 https_proxy/http_proxy/LUME_HTTP_PROXY 与 NO_PROXY。POSIX 默认 LUME_HAS_HTTP=1，Windows 构建编成 0 时退化成 http_* unavailable 桩。",
+    "http_post": "出站 HTTP POST：opts 同 http_get 再加 body(string)；301/302/303 降级成 GET 并丢 Content-Length，307/308 保留方法与 body → {ok, status, body, err, headers}。",
+    "http_put": "出站 HTTP PUT（带 body），其余同 http_post → {ok, status, body, err, headers}。",
+    "http_patch": "出站 HTTP PATCH（带 body），其余同 http_post → {ok, status, body, err, headers}。",
+    "http_delete": "出站 HTTP DELETE：不接受 body（给了也忽略），其余同 http_get → {ok, status, body, err, headers}。",
 
     # 概率分布（lang/builtins_math.c，单值进单值出）
     "normcdf": "标准正态累积分布 Φ(x)。参数：x → float。",
