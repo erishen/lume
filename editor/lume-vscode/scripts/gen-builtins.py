@@ -355,7 +355,7 @@ DOC.update({
     "pct_change": "逐期百分比变化 ×100（前值为 0 得 NaN），长度 n-1、不是等长。参数：prices → list。",
     "kdj": "KDJ：返回 {rsv, k, d, j} 四条等长序列（前置 NaN），要求三输入等长、period>=2。参数：high, low, close, period → map。",
     "williams_r": "威廉 %R（-100..0）：等长输出、前置 NaN，三输入等长、period>=2。参数：high, low, close, period → list。",
-    "atr": "平均真实波幅：逐根取 TR=max(h-l, |h-prev_c|, |l-prev_c|)，再对最近 period 根的 TR 做简单平均（SMA，不是 Wilder RMA，所以与多数行情软件的 ATR 数值不同）。等长输出、前置 period-1 个 NaN。参数：high, low, close, period → list。",
+    "atr": "平均真实波幅，Wilder RMA 口径（与多数行情软件一致）：逐根 TR=max(h-l, |h-prev_c|, |l-prev_c|)；首值取前 period 根 TR 的算术平均，之后 atr[i] = (atr[i-1]·(period-1) + TR[i]) / period。等长输出、前置 period-1 个 NaN。2026-12 之前这里是窗口简单平均（SMA），同一段数据会比现在高（1.9 vs 1.7728），升级后历史数值会有小差。参数：high, low, close, period → list。",
     "obv": "能量潮：收涨加量、收跌减量、平盘不动，等长输出，要求两输入等长且 n>=2。参数：close, volume → list。",
     "rsi": "Wilder RSI（0..100）：等长输出，前 window 个为 NaN，window∈[1, len-1]。参数：prices, window → list。",
     "rsi_cutler": "Cutler 版 RSI：用简单均值代替 Wilder 平滑，输出与长度约束同 rsi。参数：prices, window → list。",

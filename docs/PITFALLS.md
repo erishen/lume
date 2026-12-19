@@ -169,11 +169,10 @@ import 同名、import 与用户声明（`let`/`func`）同名。注意：遮蔽
 - **序列内建等长、前置 NaN**：`rolling_*` / `rsi` / `macd` / `bollinger` / `kdj` 输出与
   输入等长、不足窗口的前缀填 `NaN`（方便直接和价格画在一起）；唯一例外是
   `pct_change`，长度是 `n-1`。`ewma` 用首值作种子，所以没有前置 NaN。
-- **`atr` 是简单平均，不是 Wilder**：`atr(h,l,c,period)` 逐根算
-  `TR = max(h-l, |h-prev_c|, |l-prev_c|)`，再对最近 `period` 根取**算术平均**（SMA）。
-  多数行情软件默认的是 Wilder RMA（递推、分母恒为 period），同一段数据会差几倍平滑
-  速度（实测 `[.., 1.333, 1.5, 1.733, 1.9]` vs Wilder `[.., 1.389, 1.659, 1.773]`）。
-  要和看盘软件对齐就自己写递推，别拿 `atr` 直接比。
+- **`atr` 是 Wilder RMA（2026-12 起）**：首值取前 `period` 根 TR 的算术平均，之后
+  `atr[i] = (atr[i-1]·(period-1) + TR[i]) / period`，与多数行情软件一致。**升级注意**：
+  更早的版本用的是窗口简单平均（SMA），同一段数据给 `1.9`，现在是 `1.7728`，历史
+  数值对比会有小差。`TR = max(h-l, |h-prev_c|, |l-prev_c|)` 没变。
 - **`skew` / `kurtosis` 的口径钉在 G1 / G2 上**：`skew` 是调整后 Fisher-Pearson
   `G1 = sqrt(n(n-1))/(n-2)·g1`，`kurtosis` 是无偏超额 `G2`（正态 = 0），两者都与
   `pandas Series.skew()/kurt()`、R `e1071` type=2 一致。2026-12 之前这两个公式是错的

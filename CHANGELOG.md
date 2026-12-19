@@ -8,6 +8,10 @@ All notable changes to Lume are documented here. The format follows
 
 ### Fixed
 
+- **`atr()` 改为 Wilder RMA（数值结果会变）**：原来是「最近 period 根 TR 的简单平均」，
+  与行业标准/看盘软件的 Wilder 递推不一致。现在首值取前 period 根 TR 的平均、之后
+  `atr[i] = (atr[i-1]·(period-1) + TR[i]) / period`；实测 `[.., 1.5, 1.7333, 1.9]`
+  变成 `[.., 1.3889, 1.6593, 1.7728]`。TR 定义不变，回溯对比历史数值会有小差。
 - **`skew()` / `kurtosis()` 公式修正（数值结果会变）**：`skew` 算的是
   `g1·n/((n-1)(n-2))`，少了 `sqrt(n)` 那层换算，结果随 n 漂移且永远对不上
   pandas/R；正确是调整后 Fisher-Pearson `G1 = sqrt(n(n-1))/(n-2)·g1`。
