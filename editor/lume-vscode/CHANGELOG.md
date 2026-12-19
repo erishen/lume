@@ -6,13 +6,15 @@ All notable changes to the Lume VS Code extension are documented here.
 
 ### Changed
 
-- Every builtin is now a curated entry (140/140): the 89 auto entries gained
+- Every builtin is now a curated entry (143/143): the auto entries gained
   descriptions that state argument meaning, return shape (same length with
   leading `NaN`, or `n-1` for `pct_change`), units (`pct_change` /
   `max_drawdown` / `calmar_ratio` are percent, `cumulative_return` is a
   fraction) and hard edges worth knowing — `read_stdin()` stops at the first
-  newline unless called with `"all"`, `annualized_return()` is a per-step
-  geometric factor rather than `× 252`, `http_*` refuse private/loopback targets
+  newline unless called with `"all"`, `annualized_return()` is now the CAGR over
+  252 trading days while `geometric_return()` is the per-step one, `len_chars` /
+  `substr_chars` count UTF-8 code points where `len` / `substr` count bytes,
+  `http_*` refuse private/loopback targets
   unless `allow_private` is set (and are stubs only in the Windows lane). Auto entries remain only as the fallback for builtins
   added later.
 
@@ -20,14 +22,14 @@ All notable changes to the Lume VS Code extension are documented here.
 
 - Ctrl+Click on a builtin never reached C: `scanForNative` hard-coded
   `root/src/`, but the sources moved to `lang/` long ago, so `findNativeLine`
-  returned null for all 140 builtins — the editor stayed silent about it.
+  returned null for all 143 builtins — the editor stayed silent about it.
   It now searches `lang/` (with `src/` kept as legacy) for `.c` *and* `.inc`,
   returns a root-relative `path` that `extension.js` joins without inventing a
   directory, and resolves aliases through the `interp.c` registry
   (`regex` → `b_str_match` → `native_str_match`) before falling back to the
   `b_` wrapper. `make editor-jump-gate` (node; skipped when absent) keeps it
-  honest: it requires all 140 to resolve to a real definition line.
-- `builtins.lume` had drifted to 51 of the 140 builtins the host registers: the
+  honest: it requires all 143 to resolve to a real definition line.
+- `builtins.lume` had drifted to 51 of the 140 then-current builtins the host registers: the
   generator required a hand-written description for every name and refused to
   run otherwise, so adding a builtin silently left Ctrl+Click pointing at a
   stale list. It now emits two tiers — curated entries keep their prose, the
@@ -35,6 +37,16 @@ All notable changes to the Lume VS Code extension are documented here.
   located in `lang/*.c|*.inc`, `host-only` marked from the parity allow list) —
   and `--check` fails when the file no longer matches the registry.
   Wired into `make check` / `make check-sync` as `builtins-doc-gate`.
+
+## [0.3.8] - 2026-12-19
+
+### Changed
+
+- `builtins.lume` regenerated against the 143-entry registry: the three new
+  builtins (`geometric_return`, `len_chars`, `substr_chars`) carry curated
+  descriptions, and `annualized_return`'s entry now states the CAGR reading
+  instead of the old per-step one. Ctrl+Click and hover stay in step with the
+  host binary.
 
 ## [0.3.7] - 2026-09-27
 
