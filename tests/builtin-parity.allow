@@ -211,4 +211,12 @@ peer_send
 peer_verify
 
 [host-only]
+# vm_stats (2026-12-19): 本进程 VM/GC 状态快照（rss/gc_pending/gc_threshold/
+# gc_ceiling/gc_request/gc_collections/pid）。它只对「prefork 服务进程」有意义：
+# 每个 worker 有独立堆，指标要能按进程归因，这正是本 host 部署调试内存问题时
+# 缺的那一环（一次 RSS 只涨不落的事故只能靠 /proc 逐进程扒）。lume-core 是语言
+# 实验树、没有服务/worker 模型，也就不需要暴露进程级内存；而且它带原生后端，
+# 一个只在解释器注册的内建会破坏 interp/native 一致性门禁。因此按 decision (a)
+# 保持 host-only，不是待移植项。
+vm_stats
 rsi_cutler

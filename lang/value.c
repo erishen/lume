@@ -4,6 +4,11 @@
 #if defined(__GLIBC__)
 #include <malloc.h> /* malloc_trim: return swept pages to the OS */
 #endif
+#include <ctype.h>  /* lume_env_size: suffix parsing */
+#if defined(__linux__)
+#include <unistd.h> /* lume_rss_bytes: sysconf(_SC_PAGESIZE) */
+#include <stdio.h>  /* lume_rss_bytes: /proc/self/statm */
+#endif
 
 /* Object heap (mark-sweep GC), string/map/list/function values, environments,
  * and the JSON <-> Value bridge (tool arguments come in as JSON; tool results
@@ -33,7 +38,60 @@ size_t obj_string_len(Obj *o) { return o->as.str.len; }
  * cheap (live heap ~2-6MB) while bounding peak RSS: measured on a 2-worker
  * blog, 32MB plateaued at ~100MB RSS and 16MB at ~63MB, both flat after
  * ~240 requests, with no measurable latency change. */
-#define GC_THRESHOLD_CEILING (16u * 1024 * 1024)
+#define GC_THRESHOLD_CEILING LUME_GC_DEFAULT_CEILING
+
+/* Parse a byte size from the environment: plain bytes, or a K/M/G suffix
+ * (1M = 1048576, case-insensitive). Unset/empty/unparsable returns `def`;
+ * an explicit 0 returns 0, which callers read as "off".
+ *
+ * Why configurable: the ceiling is the point where growth is meant to stop,
+ * and the right value depends on the deployment, not on the language. A
+ * prefork server multiplies every per-process bound by its worker count
+ * (24 workers x ~100MB peak is how a 2GB cgroup gets blown), so it needs a
+ * smaller ceiling than a single-shot script. */
+size_t lume_env_size(const char *name, size_t def) {
+    const char *v = getenv(name);
+    if (!v || !*v) return def;
+    while (*v == ' ') v++;
+    if (*v < '0' || *v > '9') return def;
+    size_t n = 0;
+    while (*v >= '0' && *v <= '9') {
+        size_t next = n * 10 + (size_t)(*v - '0');
+        if (next < n) return def; /* overflow: ignore the setting */
+        n = next;
+        v++;
+    }
+    while (*v == ' ') v++;
+    size_t mul = 1;
+    switch (tolower((unsigned char)*v)) {
+        case 'k': mul = 1024; break;
+        case 'm': mul = 1024 * 1024; break;
+        case 'g': mul = (size_t)1024 * 1024 * 1024; break;
+        default: mul = 1; break;
+    }
+    if (mul > 1) v++;
+    while (*v == ' ' || *v == 'b') v++;
+    if (*v) return def; /* trailing garbage: ignore the setting */
+    if (n > (size_t)-1 / mul) return def;
+    return n * mul;
+}
+
+/* Zero on platforms without /proc (the metric simply reports 0). */
+size_t lume_rss_bytes(void) {
+#if defined(__linux__)
+    FILE *f = fopen("/proc/self/statm", "r");
+    if (!f) return 0;
+    unsigned long total = 0, resident = 0;
+    int got = fscanf(f, "%lu %lu", &total, &resident);
+    fclose(f);
+    if (got != 2) return 0;
+    long page = sysconf(_SC_PAGESIZE);
+    if (page <= 0) return 0;
+    return (size_t)resident * (size_t)page;
+#else
+    return 0;
+#endif
+}
 
 Obj *gc_alloc(VM *vm, ObjType type, size_t extra) {
     /* A value-derived `extra` (e.g. a string length from an untrusted source)
@@ -191,8 +249,15 @@ void gc_collect(VM *vm) {
         }
     }
     vm->bytes_allocated = 0;
-    if (vm->gc_threshold < GC_THRESHOLD_CEILING) vm->gc_threshold *= 2;
-    if (vm->gc_threshold > GC_THRESHOLD_CEILING) vm->gc_threshold = GC_THRESHOLD_CEILING;
+    vm->gc_collections++;
+    /* Grow the interval between collections to amortise mark-sweep cost, but
+     * never past gc_ceiling (LUME_GC_CEILING; 0 = no ceiling, legacy). The
+     * doubling is overflow-guarded because "no ceiling" lets it run free. */
+    if (vm->gc_ceiling == 0 || vm->gc_threshold < vm->gc_ceiling) {
+        if (vm->gc_threshold <= (size_t)-1 / 2) vm->gc_threshold *= 2;
+    }
+    if (vm->gc_ceiling > 0 && vm->gc_threshold > vm->gc_ceiling)
+        vm->gc_threshold = vm->gc_ceiling;
 #if defined(__GLIBC__)
     /* Hand swept pages back to the OS. Without this, a long-lived worker's
      * RSS ratchets upward even though the live heap stays flat: each SSR

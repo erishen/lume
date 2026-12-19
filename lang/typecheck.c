@@ -430,7 +430,7 @@ const char *const LUME_BUILTIN_NAMES[] = {
     /* SQLite (2026-10-12, builtins_sql.c): registered in every build;
      * without libsqlite3 the runtime stub reports the missing dep. */
     "sql_query", "sql_write",
-    "json", "stringify", "typeof", "error", "num_str", "now", "el", "render", "html",
+    "json", "stringify", "typeof", "error", "num_str", "now", "vm_stats", "el", "render", "html",
     "float", "bool", "string", "type", "Result", /* type words usable as idents */
     "write", "read", /* built-in verb groups (see seed_verb_groups) */
     "env", "argv", "files", "read_file", "read_stdin", "write_file", "mkdir", "unlink", "rename", "strftime", "put",
@@ -564,6 +564,7 @@ static const BuiltinSig LUME_BUILTIN_SIG[] = {
     {"upper",1,-1}, {"lower",1,-1}, {"capitalize",1,-1}, {"trim",1,-1},
     {"contains",2,-1}, {"split",2,-1}, {"join",2,-1}, {"substr",2,-1},
     {"fmt_cents",2,2}, /* exact arity, int in / string out (P20-1) */
+    {"vm_stats",0,0},  /* 本进程 VM/GC 状态快照（map），/metrics 用 */
     {"crypt_sha512",1,-1},
     {"http_get",1,-1}, {"http_post",1,-1}, {"http_put",1,-1},
     {"http_patch",1,-1}, {"http_delete",1,-1},

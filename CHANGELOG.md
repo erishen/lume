@@ -6,6 +6,19 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **GC 可调 + 请求边界回收**：`LUME_GC_CEILING`（threshold 翻倍上限，默认 16MB，
+  `0` = 不设上限）与 `LUME_GC_REQUEST_BYTES`（请求结束时的强制回收阈值，默认
+  2MB，`0` = 关闭）。`vm_after_request()` 在请求边界检查本轮分配量，超阈值就
+  `gc_collect` + `malloc_trim`，把「重 handler 的峰值」与「攒到上限才收」解耦。
+  起因：cicdkit-lume 的 `/metrics` 每次抓取把 runs/deployments 全表解析成对象，
+  24 个 prefork worker 各约 100MB，2GB 容器只涨不落，只能重建容器清空。
+- **`vm_stats()` 内建**：本进程 `rss_bytes` / `gc_pending_bytes` /
+  `gc_threshold_bytes` / `gc_ceiling_bytes` / `gc_request_bytes` /
+  `gc_collections` / `pid`，把内存与 GC 从黑盒变成可抓取的指标。
+  host-only，理由记在 `tests/builtin-parity.allow`。
+
 ### Fixed
 
 - **改 `Makefile` 里的 `LUME_VERSION` 之后 `make all` 不重编，`--version` 还报旧号。**

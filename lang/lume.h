@@ -349,6 +349,11 @@ struct Env {
 /* ---- GC / heap ---- */
 Obj *gc_alloc(VM *vm, ObjType type, size_t size);
 void gc_collect(VM *vm);
+size_t lume_env_size(const char *name, size_t def);
+
+/* 默认 GC threshold 上限（env LUME_GC_CEILING 覆盖，0 = 不设上限）。 */
+#define LUME_GC_DEFAULT_CEILING (16u * 1024 * 1024)
+size_t lume_rss_bytes(void);
 char *gc_strdup(VM *vm, const char *s, size_t n);
 char *gc_cstr(VM *vm, const char *s);
 
@@ -439,6 +444,12 @@ struct VM {
     Obj *objs;                /* GC-linked heap */
     size_t bytes_allocated;
     size_t gc_threshold;
+    /* GC 调参（env：LUME_GC_CEILING / LUME_GC_REQUEST_BYTES，见 value.c
+     * lume_env_size）。ceiling 是 threshold 翻倍的上限；request_bytes 是
+     * 「单请求攒下多少字节就在请求结束时强制回收一次」的阈值，0 = 关闭。 */
+    size_t gc_ceiling;
+    size_t gc_request_bytes;
+    unsigned long gc_collections; /* 本 VM 累计回收次数（vm_stats 用） */
 
     Value stack[AL_STACK_MAX];
     int stack_count;

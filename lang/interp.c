@@ -1626,6 +1626,7 @@ void bridge_seed_builtins(VM *vm) {
         {"error", b_error},
         {"now", b_now},
         {"env", b_env},
+        {"vm_stats", b_vm_stats}, /* 本进程 VM/GC 运行状态（/metrics 用） */
         {"argv", b_argv},
         {"files", b_files},
         {"read_file", b_read_file},
@@ -1751,6 +1752,12 @@ void bridge_seed_builtins(VM *vm) {
 void vm_init(VM *vm) {
     memset(vm, 0, sizeof(*vm));
     vm->gc_threshold = 2 * 1024 * 1024;
+    /* 上限与请求边界阈值都可以用 env 覆盖（见 value.c lume_env_size）：
+     *   LUME_GC_CEILING        threshold 翻倍的上限，默认 16MB，0 = 不设上限
+     *   LUME_GC_REQUEST_BYTES  单请求攒够这么多字节就在请求结束时回收，默认 2MB，0 = 关
+     * prefork 部署要按 worker 数往下调，因为每个 worker 都有自己的堆。 */
+    vm->gc_ceiling = lume_env_size("LUME_GC_CEILING", LUME_GC_DEFAULT_CEILING);
+    vm->gc_request_bytes = lume_env_size("LUME_GC_REQUEST_BYTES", 2 * 1024 * 1024);
     vm->globals = (Env *)AS_OBJ(make_env(vm, NULL));
     bridge_seed_builtins(vm);
 }

@@ -12,6 +12,9 @@
 #include <time.h>   /* native_now: time() */
 #include <string.h> /* strcmp: sort comparator */
 #include <regex.h>  /* str_match: POSIX extended regular expressions */
+#if defined(__linux__) || defined(__APPLE__)
+#include <unistd.h> /* vm_stats: getpid() */
+#endif
 
 /* ---------- native builtins ---------- */
 
@@ -393,6 +396,34 @@ static void native_error(VM *vm, int argc, Value *args, Value *out) {
 static void native_now(VM *vm, int argc, Value *args, Value *out) {
     (void)vm; (void)argc; (void)args;
     *out = val_int((long long)time(NULL));
+}
+
+/* vm_stats() — 本进程 VM / GC 的运行状态，给 /metrics 观测用。
+ *
+ * 每个 prefork worker 有独立的 VM 和 GC 堆，所以这是「当前进程」的采样值：
+ * 抓取落在哪个 worker 就看到哪个 worker 的数，汇总（比如内存增长趋势）应由
+ * 调用方自己决定是按进程看还是取最大值。rss_bytes 在非 Linux 平台为 0。
+ *
+ * 为什么需要它：/metrics 的 handler 分配多少、GC 什么时候收，本来是黑盒——
+ * 一次「只涨不落」的内存事故只能靠 /proc 逐进程扒 .data 才算清楚。把这几个
+ * 数暴露出来，同类问题在监控上直接可见。 */
+static void native_vm_stats(VM *vm, int argc, Value *args, Value *out) {
+    (void)argc; (void)args;
+    Obj *m = AS_OBJ(make_map(vm));
+    vm_push(vm, val_obj(m)); /* root while filling */
+    map_set(vm, m, "rss_bytes", val_int((long long)lume_rss_bytes()));
+    map_set(vm, m, "gc_pending_bytes", val_int((long long)vm->bytes_allocated));
+    map_set(vm, m, "gc_threshold_bytes", val_int((long long)vm->gc_threshold));
+    map_set(vm, m, "gc_ceiling_bytes", val_int((long long)vm->gc_ceiling));
+    map_set(vm, m, "gc_request_bytes", val_int((long long)vm->gc_request_bytes));
+    map_set(vm, m, "gc_collections", val_int((long long)vm->gc_collections));
+#if defined(__linux__) || defined(__APPLE__)
+    /* prefork 下每个 worker 是独立进程，指标必须能归到这个进程才有可比性。 */
+    map_set(vm, m, "pid", val_int((long long)getpid()));
+#else
+    map_set(vm, m, "pid", val_int(0));
+#endif
+    *out = vm_pop(vm);
 }
 
 /* sort(list) — sort a list in place and return it. Homogeneous lists only:
@@ -1005,6 +1036,7 @@ Value b_typeof(VM *vm, int argc, Value *args)    { return vm_native(vm, argc, ar
 Value b_error(VM *vm, int argc, Value *args)     { return vm_native(vm, argc, args, native_error); }
 Value b_now(VM *vm, int argc, Value *args)        { return vm_native(vm, argc, args, native_now); }
 Value b_env(VM *vm, int argc, Value *args)        { return vm_native(vm, argc, args, native_env); }
+Value b_vm_stats(VM *vm, int argc, Value *args)   { return vm_native(vm, argc, args, native_vm_stats); }
 Value b_argv(VM *vm, int argc, Value *args)       { return vm_native(vm, argc, args, native_argv); }
 Value b_files(VM *vm, int argc, Value *args)      { return vm_native(vm, argc, args, native_files); }
 Value b_read_file(VM *vm, int argc, Value *args)  { return vm_native(vm, argc, args, native_read_file); }

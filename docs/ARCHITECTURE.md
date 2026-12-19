@@ -93,6 +93,20 @@ main.c: parse_program ──> type_check_program ──> 解释执行 .lume 顶�
 - **值栈即 GC 根**：每个 `eval_expr` 结束正好留一个值在 `vm->stack`；GC
   （mark-sweep）在分配前按 `vm->gc_threshold`（默认 2MB）触发，临时值因此
   都是活跃根。改代码时不得让值"悬空"（先 pop 再分配同类对象）。
+- **GC 的两个旋钮（env，`value.c lume_env_size`）**：`LUME_GC_CEILING`
+  是 `gc_threshold` 翻倍的上限（默认 16MB，`0` = 不设上限）；`LUME_GC_REQUEST_BYTES`
+  是**请求边界回收**阈值（默认 2MB，`0` = 关闭）——`vm_after_request()` 发现本轮
+  请求攒下的分配超过它，就在请求结束时立刻 `gc_collect` + `malloc_trim`。后者是
+  为 prefork 部署准备的：每个 worker 有独立堆，一个「处理多少数据就分配多少」的
+  handler 峰值会随数据量线性放大，乘上 worker 数就能顶穿容器内存上限（实测：一个
+  每次抓取解析 2.4MB JSON 的 `/metrics`，24 个 worker 各约 100MB，2GB 容器被占满
+  且只涨不落）。默认值 16MB/2MB 在单 worker 下与旧行为一致；`LUME_WORKERS` 越大，
+  这两个值应越小。
+- **`vm_stats()` 内建**：返回本进程的 `rss_bytes` / `gc_pending_bytes` /
+  `gc_threshold_bytes` / `gc_ceiling_bytes` / `gc_request_bytes` /
+  `gc_collections` / `pid`，供服务把自己的内存与 GC 状态挂到 `/metrics`。
+  prefork 下这是「本次请求落到的那个 worker」的采样，不是全进程合计；`pid` 就是
+  为此给出的归因字段。host-only（见 `tests/builtin-parity.allow`）。
 - **AST/Type 生命周期 = 进程**：一次性解析、永不 free，worker 共享不可变树。
 - **返回展开**：用户函数调用前 push `jmp_buf`，`return`/`?` 传播填
   `vm->call_result` 后 `longjmp` 回 `jump_depth-1`；正常/长跳两条路径都恢复

@@ -49,6 +49,15 @@ static void vm_after_request(VM *vm) {
     vm->stack_count = 0;
     /* leave call_result alone — it is re-initialized per function call */
     vm->call_result = val_null();
+    /* 请求边界回收。GC 平时只在 bytes_allocated 撞到 threshold（上限
+     * LUME_GC_CEILING，默认 16MB）时收一次，所以一个「每次请求处理多少数据
+     * 就分配多少堆」的 handler（实测：/metrics 把 2.4MB 的 runs/deployments
+     * 全表解析成对象）峰值会随数据量线性放大，24 个 prefork worker 各自到
+     * ~100MB，把 2GB 的容器顶穿。这里在请求结束时兜一次：本次请求攒下的垃圾
+     * 超过 LUME_GC_REQUEST_BYTES（默认 2MB）就立刻回收 + malloc_trim，
+     * 把峰值压在「一个请求的开销」而不是「积到 16MB 的开销」。设 0 关闭。 */
+    if (vm->gc_request_bytes > 0 && vm->bytes_allocated > vm->gc_request_bytes)
+        gc_collect(vm);
 }
 
 /* ---------- request <-> DSL map ---------- */
