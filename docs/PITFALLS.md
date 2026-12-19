@@ -155,6 +155,30 @@ import 同名、import 与用户声明（`let`/`func`）同名。注意：遮蔽
 （`postgres: query failed` 之类）——不要试图在 handler 里拼 SQL 错误细节给用户看，
 拿不到（这是刻意的）。
 
+### 金融内建的单位与命名口径（容易静默算错）
+140 个内建逐条说明在 `editor/lume-vscode/builtins.lume`（`make builtins-doc-gate` 守着），
+这里只挑三处最会算错的：
+
+- **单位不统一**：`pct_change` / `max_drawdown` / `calmar_ratio` 的收益与回撤都是
+  **百分数**（`12.3` = 12.3%），而 `cumulative_return(prices)` 返回 **小数**（`0.123`），
+  `annualized_return(prices)` 也是小数。三者放同一张表里必须先换算。
+- **`annualized_return` 不年化**：实现是 `(P_last/P_first)^(1/(n-1)) - 1`，即**单步**
+  几何收益（日线数据就是日均几何收益），**不乘 252**；真正乘 `sqrt(252)` 的是
+  `annualized_volatility` 与 `sharpe_annualized`。要年化收益自己在外面
+  `pow(1+r, 252) - 1`，别指望这名字。
+- **序列内建等长、前置 NaN**：`rolling_*` / `rsi` / `macd` / `bollinger` / `kdj` 输出与
+  输入等长、不足窗口的前缀填 `NaN`（方便直接和价格画在一起）；唯一例外是
+  `pct_change`，长度是 `n-1`。`ewma` 用首值作种子，所以没有前置 NaN。
+
+### HTTP 客户端内建在当前构建里是桩
+`http_get/post/put/patch/delete` 都指向 `native_http_unavailable`：本仓默认构建没有编
+`LUME_HAS_HTTP`，调用直接报 `http_* unavailable`。`tests/http-unavailable-gate.sh` 就是
+钉住这个行为的——服务端要发外部请求，走 host 侧能力，别在 `.lume` 里写 HTTP 客户端。
+
+### `read_stdin()` 默认只读一行
+不带参数时读到第一个 `\n` 就停（CLI 逐行处理的语义）；要整个 stdin 必须
+`read_stdin("all")`，上限 16MB，超出报错。管道喂 JSON 时漏了 `"all"` 会拿到半截。
+
 ---
 
 ### 编辑器跳转是静态启发式（别拿它当类型检查）
