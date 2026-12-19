@@ -72,6 +72,12 @@ let ew = ewma([10, 11, 12, 11, 13], 0.3);
 if (near(ew[0], 10.0, 1e-12, "ewma seed")) { ok = ok + 1; }
 if (near(ew[1], 10.3, 1e-12, "ewma step")) { ok = ok + 1; }
 
+// ---- 年化 vs 单步几何收益：同一个价格序列必须给两个不同的数 --------------
+// p 跨 10 个交易日、涨 4%：CAGR = 1.04^(252/10)-1 ≈ 1.6868；单步几何 ≈ 0.003930。
+let px10 = [100, 101, 99, 100.5, 100, 103, 102, 104, 102.5, 103, 104];
+if (near(annualized_return(px10), 1.6868297619884656, 1e-12, "annualized_return cagr")) { ok = ok + 1; }
+if (near(geometric_return(px10), 0.003929772702200518, 1e-12, "geometric_return per-step")) { ok = ok + 1; }
+
 // ---- 单位口径：收益率是小数、pct_change 是百分数 -------------------------
 if (near(cumulative_return([100, 110]), 0.1, 1e-12, "cumulative_return decimal")) { ok = ok + 1; }
 if (near(pct_change([1, 2, 4])[0], 100.0, 1e-12, "pct_change percent")) { ok = ok + 1; }

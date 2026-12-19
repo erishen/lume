@@ -1022,6 +1022,25 @@ static void native_annualized_return(VM *vm, int argc, Value *args, Value *out) 
     for (int i = 0; i < n; i++) {
         if (!(xs[i] > 0.0)) { free(xs); *out = val_num(NAN); return; }
     }
+    /* 真年化（CAGR）：日线假设下 n 根价格跨 n-1 个交易日，折算到 252 个交易日。
+     * 与 annualized_volatility / sharpe_annualized 的 sqrt(252) 同一口径；
+     * 2026-12 之前这里只做「单步几何收益」，名字与数值不符。 */
+    double r = pow(xs[n - 1] / xs[0], 252.0 / (double)(n - 1)) - 1.0;
+    free(xs);
+    *out = val_num(r);
+}
+
+/* geometric_return(prices) —— 单步几何收益（旧 annualized_return 的行为）：
+ * (P_last/P_first)^(1/(n-1)) - 1，日线数据即日均几何收益，不年化。 */
+static void native_geometric_return(VM *vm, int argc, Value *args, Value *out) {
+    ObjList *L;
+    if (argc < 1 || !m54_arg_list(vm, args[0], &L)) return;
+    if (L->count < 2) { vm_set_error(vm, "geometric_return() needs >= 2 prices"); return; }
+    int n; double *xs = m54_list_to_doubles(vm, L, &n);
+    if (!xs) return;
+    for (int i = 0; i < n; i++) {
+        if (!(xs[i] > 0.0)) { free(xs); *out = val_num(NAN); return; }
+    }
     double r = pow(xs[n - 1] / xs[0], 1.0 / (double)(n - 1)) - 1.0;
     free(xs);
     *out = val_num(r);
@@ -1413,6 +1432,7 @@ Value b_bollinger(VM *vm, int argc, Value *args)      { return vm_native(vm, arg
 Value b_sharpe_ratio(VM *vm, int argc, Value *args)         { return vm_native(vm, argc, args, native_sharpe_ratio); }
 Value b_sortino_ratio(VM *vm, int argc, Value *args)        { return vm_native(vm, argc, args, native_sortino_ratio); }
 Value b_annualized_return(VM *vm, int argc, Value *args)    { return vm_native(vm, argc, args, native_annualized_return); }
+Value b_geometric_return(VM *vm, int argc, Value *args)     { return vm_native(vm, argc, args, native_geometric_return); }
 Value b_annualized_volatility(VM *vm, int argc, Value *args) { return vm_native(vm, argc, args, native_annualized_volatility); }
 Value b_sharpe_annualized(VM *vm, int argc, Value *args)   { return vm_native(vm, argc, args, native_sharpe_annualized); }
 Value b_cumulative_return(VM *vm, int argc, Value *args)    { return vm_native(vm, argc, args, native_cumulative_return); }

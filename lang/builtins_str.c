@@ -249,6 +249,71 @@ static void native_substr(VM *vm, int argc, Value *args, Value *out) {
     *out = make_string(vm, s + start, (size_t)len);
 }
 
+/* ---- 按「字符」而不是字节的两个内建（2026-12-19）----------------------
+ * Lume 的字符串是字节序列，`len` / `substr` 都按字节算：对 "中文" 取 len 得 6，
+ * substr(s,0,1) 会切出半个汉字（1 字节非法 UTF-8）。做 CJK 分页/截断需要一个
+ * 码点视角，所以补一对：len_chars / substr_chars。语义与 len/substr 平行
+ * （负 start 从尾部倒数、越界夹紧、len 负按 0），只是单位换成 UTF-8 码点。 */
+
+/* 码点数：不是 10xxxxxx 续字节的字节即一个字符的起点。 */
+static long lume_utf8_chars(const char *s, long n) {
+    long c = 0;
+    for (long i = 0; i < n; i++) {
+        if ((((unsigned char)s[i]) & 0xC0) != 0x80) c++;
+    }
+    return c;
+}
+
+/* 第 k 个码点的字节偏移；k >= 码点数时返回 n。 */
+static long lume_utf8_byte_at(const char *s, long n, long k) {
+    long c = 0;
+    for (long i = 0; i < n; i++) {
+        if ((((unsigned char)s[i]) & 0xC0) != 0x80) {
+            if (c == k) return i;
+            c++;
+        }
+    }
+    return n;
+}
+
+static void native_len_chars(VM *vm, int argc, Value *args, Value *out) {
+    if (argc < 1) { vm_set_error(vm, "len_chars() needs (s)"); return; }
+    if (!IS_OBJ(args[0]) || AS_OBJ(args[0])->type != OBJ_STRING) {
+        vm_set_error(vm, "len_chars() needs a string");
+        return;
+    }
+    Obj *so = AS_OBJ(args[0]);
+    long n = (long)obj_string_len(so);
+    *out = val_num((double)lume_utf8_chars(obj_string(so), n));
+}
+
+static void native_substr_chars(VM *vm, int argc, Value *args, Value *out) {
+    if (argc < 2) { vm_set_error(vm, "substr_chars() needs (s, start)"); return; }
+    if (!IS_OBJ(args[0]) || AS_OBJ(args[0])->type != OBJ_STRING) {
+        vm_set_error(vm, "substr_chars() needs a string");
+        return;
+    }
+    Obj *so = AS_OBJ(args[0]);
+    const char *s = obj_string(so);
+    long n = (long)obj_string_len(so);
+    if (!IS_NUM(args[1])) { vm_set_error(vm, "substr_chars() start must be a number"); return; }
+    long total = lume_utf8_chars(s, n);
+    long start = (long)AS_NUM(args[1]);
+    if (start < 0) start = total + start;
+    if (start < 0) start = 0;
+    if (start > total) start = total;
+    long len = total - start;
+    if (argc >= 3) {
+        if (!IS_NUM(args[2])) { vm_set_error(vm, "substr_chars() len must be a number"); return; }
+        len = (long)AS_NUM(args[2]);
+        if (len < 0) len = 0;
+        if (start + len > total) len = total - start;
+    }
+    long b0 = lume_utf8_byte_at(s, n, start);
+    long b1 = lume_utf8_byte_at(s, n, start + len);
+    *out = make_string(vm, s + b0, (size_t)(b1 - b0));
+}
+
 Value b_upper(VM *vm, int argc, Value *args) { return vm_native(vm, argc, args, native_upper); }
 Value b_lower(VM *vm, int argc, Value *args) { return vm_native(vm, argc, args, native_lower); }
 Value b_capitalize(VM *vm, int argc, Value *args) { return vm_native(vm, argc, args, native_capitalize); }
@@ -257,6 +322,8 @@ Value b_contains(VM *vm, int argc, Value *args) { return vm_native(vm, argc, arg
 Value b_split(VM *vm, int argc, Value *args) { return vm_native(vm, argc, args, native_split); }
 Value b_join(VM *vm, int argc, Value *args) { return vm_native(vm, argc, args, native_join); }
 Value b_substr(VM *vm, int argc, Value *args) { return vm_native(vm, argc, args, native_substr); }
+Value b_len_chars(VM *vm, int argc, Value *args) { return vm_native(vm, argc, args, native_len_chars); }
+Value b_substr_chars(VM *vm, int argc, Value *args) { return vm_native(vm, argc, args, native_substr_chars); }
 
 /* url_encode(s) —— RFC 3986 percent-encoding（2026-12-12，sitemap/canonical 非
  * ASCII URL 规范化支撑）。

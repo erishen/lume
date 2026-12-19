@@ -239,6 +239,7 @@ SIG.update({
     "upper": "upper(s)", "lower": "lower(s)", "capitalize": "capitalize(s)",
     "trim": "trim(s)", "contains": "contains(s, sub)", "split": "split(s, sep)",
     "join": "join(list, sep)", "substr": "substr(s, start, len)",
+    "len_chars": "len_chars(s)", "substr_chars": "substr_chars(s, start, len)",
     "url_encode": "url_encode(s)", "str_match": "str_match(pattern, text)",
     "regex": "regex(pattern, text)", "fmt_cents": "fmt_cents(cents, decimals)",
     "num_str": "num_str(n)",
@@ -272,6 +273,7 @@ SIG.update({
     "sortino_ratio": "sortino_ratio(returns, rf)",
     "sharpe_annualized": "sharpe_annualized(returns, rf)",
     "annualized_return": "annualized_return(prices)",
+    "geometric_return": "geometric_return(prices)",
     "annualized_volatility": "annualized_volatility(returns)",
     "cumulative_return": "cumulative_return(prices)",
     "semivariance": "semivariance(returns)",
@@ -368,6 +370,9 @@ DOC.update({
     "sortino_ratio": "(均值-rf)/下行标准差（以 rf 为门槛、分母 n），不年化；分母为 0 返回 NaN。参数：returns, rf → float。",
     "sharpe_annualized": "sharpe_ratio × sqrt(252)，即日频年化版。参数：returns, rf → float。",
     "annualized_return": "按步长的几何收益 (P_last/P_first)^(1/(n-1)) - 1；名字里的 annualized 是历史叫法，不乘 252——日线数据下它等于日均几何收益，别看错。",
+    "geometric_return": "单步几何收益 (P_last/P_first)^(1/(n-1)) - 1：日线数据即**日均**几何收益，不年化（要年化用 annualized_return，或自己 pow(1+r, 252) - 1）。n>=2，价格 <=0 返回 NaN。参数：prices → float。",
+    "len_chars": "按 UTF-8 **码点**计数（len 是字节数）：len_chars(中文) = 2 而 len 得 6；纯 ASCII 两者相同。参数：s → number。",
+    "substr_chars": "按 UTF-8 **码点**切片，不会切出半个字符：start 负值从尾部倒数、越界夹到 [0,码点数]，第三参 len 负按 0、超尾自动截。参数：s, start[, len] → string。",
     "annualized_volatility": "样本标准差 × sqrt(252)（M55_ANNUAL_SCALE=15.8745…）。参数：returns → float。",
     "cumulative_return": "区间累计收益 P_last/P_first - 1，小数形式（不是百分数）。参数：prices → float。",
     "semivariance": "半方差：以均值为中心的负偏差平方均值（分母 n）。参数：returns → float。",
@@ -412,7 +417,7 @@ def _group(title):
 
 _group("输出与类型转换").append("num_str")
 _group("字符串变换").extend(["upper", "lower", "capitalize", "trim", "contains",
-                             "split", "join", "substr", "url_encode"])
+                             "split", "join", "substr", "url_encode", "len_chars", "substr_chars"])
 _group("正则与格式化").extend(["str_match", "regex", "fmt_cents"])
 _group("哈希 / 编码 / 签名").extend(["sha256", "hmac_sha256", "hex_decode",
                                     "base64_encode", "base64_decode",
@@ -432,7 +437,7 @@ _group("组合绩效（收益/回撤为百分数）").extend([
     "annualized_return", "annualized_volatility", "cumulative_return", "semivariance",
     "downside_deviation", "value_at_risk", "expected_shortfall", "param_var",
     "calmar_ratio", "kelly_fraction"])
-_group("统计").extend(["correlation", "linreg", "spearman", "skew", "kurtosis"])
+_group("统计").extend(["correlation", "linreg", "spearman", "skew", "kurtosis", "geometric_return"])
 _group("机器学习（GBDT）").extend(["gbdt_fit", "gbdt_predict"])
 _group("位运算").extend(["bitor", "bitand", "bit_or", "bit_xor", "shl", "shr", "div", "mod"])
 

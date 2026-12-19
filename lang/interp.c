@@ -1594,6 +1594,8 @@ void bridge_seed_builtins(VM *vm) {
         {"split", b_split},
         {"join", b_join},
         {"substr", b_substr},
+        {"len_chars", b_len_chars},   /* UTF-8 码点计数（2026-12-19） */
+        {"substr_chars", b_substr_chars}, /* 按码点切片（2026-12-19） */
         {"url_encode", b_url_encode}, /* RFC3986 percent-encode (2026-12-12) */
         {"fmt_cents", b_fmt_cents}, /* P20-1 (2026-12-05) */
         {"crypt_sha512", b_crypt_sha512},
@@ -1704,6 +1706,7 @@ void bridge_seed_builtins(VM *vm) {
         {"sharpe_ratio", b_sharpe_ratio},
         {"sortino_ratio", b_sortino_ratio},
         {"annualized_return", b_annualized_return},
+        {"geometric_return", b_geometric_return}, /* 旧 annualized_return 语义（2026-12-19 拆出） */
         {"annualized_volatility", b_annualized_volatility},
         {"sharpe_annualized", b_sharpe_annualized},
         {"cumulative_return", b_cumulative_return},

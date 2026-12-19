@@ -433,8 +433,8 @@ gc-knobs-gate: all
 # 技术指标平滑方式与单位口径。脚本自身只打印 "numeric ok N"，断言失败也只
 # 少算一条、退出码仍是 0，所以这里必须比 N，不能只看 rc——skew 少了 sqrt(n)、
 # kurtosis 漏 (n-1)^2 的那两个 bug 就是这么静默活下来的。
-BUILTIN_NUMERIC_OK ?= 39
-BUILTIN_FORMAT_OK ?= 10
+BUILTIN_NUMERIC_OK ?= 41
+BUILTIN_FORMAT_OK ?= 14
 builtin-numeric-gate: all
 	@out=$$(./bin/lume tests/builtin-numeric.lume 2>&1); \
 	printf '%s\n' "$$out" | grep -Fq "numeric ok $(BUILTIN_NUMERIC_OK)" \

@@ -476,6 +476,10 @@ const char *const LUME_BUILTIN_NAMES[] = {
     "value_at_risk", "expected_shortfall", "param_var", "calmar_ratio",
     /* 相关/回归/分布形态 (#57, 2026-10-27, builtins_math.c) */
     "correlation", "linreg", "skew", "kurtosis", "spearman", "kelly_fraction",
+    /* 单步几何收益（旧 annualized_return 的语义，2026-12-19 更名拆出） */
+    "geometric_return",
+    /* 按 UTF-8 码点计的内建（2026-12-19）：字符串是字节序列，len/substr 按字节 */
+    "len_chars", "substr_chars",
     /* outbound HTTP (2026-10-04, builtins_http.c) */
     "http_get",
     /* HTTP verbs that carry a body (2026-10-05) */
@@ -547,6 +551,8 @@ static const BuiltinSig LUME_BUILTIN_SIG[] = {
     /* #57: 相关/回归/分布形态 (correlation/spearman/linreg 取两等长列表; skew/kurtosis/kelly 取单列表) */
     {"correlation",2,2}, {"spearman",2,2}, {"linreg",2,2},
     {"skew",1,1}, {"kurtosis",1,1}, {"kelly_fraction",1,1},
+    {"geometric_return",1,1},
+    {"len_chars",1,1}, {"substr_chars",2,3},
     {"floor",1,1}, {"ceil",1,1}, {"round",1,1},
     {"strftime",2,2}, {"replace",3,3}, {"put",3,3},
     {"url_encode",1,1}, /* RFC3986 percent-encode (2026-12-12) */

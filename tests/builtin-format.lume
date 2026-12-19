@@ -32,6 +32,12 @@ if (substr("中文", 0, 3) == "中") { ok = ok + 1; } else { print("mismatch sub
 // 切到半个汉字：得 1 字节非法片段，既不等于该字符也不等于空串——这就是坑。
 let half = substr("中文", 0, 1);
 if (len(half) == 1 and half != "中" and half != "") { ok = ok + 1; } else { print("mismatch substr cjk split"); }
+// len_chars / substr_chars 是码点视角：中文按字数算、切片不会切出半个字。
+if (len_chars("中文") == 2 and len_chars("abc") == 3) { ok = ok + 1; } else { print("mismatch len_chars"); }
+if (substr_chars("中文abc", 0, 2) == "中文") { ok = ok + 1; } else { print("mismatch substr_chars head"); }
+if (substr_chars("中文abc", -3, 3) == "abc") { ok = ok + 1; } else { print("mismatch substr_chars negative start"); }
+if (substr_chars("中文", 0, 99) == "中文") { ok = ok + 1; } else { print("mismatch substr_chars clamp"); }
+
 // upper/lower 只动 ASCII，非 ASCII 原样（长度不变）。
 if (upper("aéb") == "AéB") { ok = ok + 1; } else { print("mismatch upper non-ascii"); }
 // split 保留空段。

@@ -1,7 +1,7 @@
 // Lume 内置函数声明 —— 由 C 运行时提供，非 .lume 源码定义。
 // 本文件仅供编辑器“跳转到定义 / 大纲”参考（Ctrl+Click 内置函数跳到这里），
 // 不会被编译或 import。每个函数附行为说明与实现位置。
-// 生成来源：interp.c bridge_seed_builtins() 注册表（140 个；140 个有手写说明，0 个是自动条目）。
+// 生成来源：interp.c bridge_seed_builtins() 注册表（143 个；143 个有手写说明，0 个是自动条目）。
 // 生成脚本：editor/lume-vscode/scripts/gen-builtins.py（lume 加内置后重跑即可，
 //          `--check` 只校验漂移，接在 `make check` 的 builtins-doc-gate 里）。
 
@@ -70,6 +70,12 @@ func substr(s, start, len) {}  // 实现: lang/builtins_str.c
 
 // RFC 3986 百分号编码（大写 %XX）：保留 A-Za-z0-9 与 - . _ ~，再加 URL 定界符 / : ? # @ ! $ & ' ( ) * + , ; =；空格、中文、% 等按 UTF-8 字节转义。
 func url_encode(s) {}  // 实现: lang/builtins_str.c
+
+// 按 UTF-8 **码点**计数（len 是字节数）：len_chars(中文) = 2 而 len 得 6；纯 ASCII 两者相同。参数：s → number。
+func len_chars(s) {}  // 实现: lang/builtins_str.c
+
+// 按 UTF-8 **码点**切片，不会切出半个字符：start 负值从尾部倒数、越界夹到 [0,码点数]，第三参 len 负按 0、超尾自动截。参数：s, start[, len] → string。
+func substr_chars(s, start, len) {}  // 实现: lang/builtins_str.c
 
 // ── 密码哈希 ──
 // SHA-512 crypt($6$) 口令哈希，salt 由 pid + 秒级时间拼成（$6$xxxxxxxxxxxx$ 格式）。
@@ -439,6 +445,9 @@ func skew(x) {}  // 实现: lang/builtins_math.c
 
 // 无偏超额峰度 G2 = n(n+1)/((n-1)(n-2)(n-3))·Σd⁴/s⁴ − 3(n-1)²/((n-2)(n-3))，以样本标准差 s 为基准。正态≈0，与 pandas Series.kurt()、R e1071 type=2 一致。n>=4，恒定时报错。参数：x → float。
 func kurtosis(x) {}  // 实现: lang/builtins_math.c
+
+// 单步几何收益 (P_last/P_first)^(1/(n-1)) - 1：日线数据即**日均**几何收益，不年化（要年化用 annualized_return，或自己 pow(1+r, 252) - 1）。n>=2，价格 <=0 返回 NaN。参数：prices → float。
+func geometric_return(prices) {}  // 实现: lang/builtins_math.c
 
 // ── 机器学习（GBDT） ──
 // 平方损失梯度提升回归树，训练出模型 map {base, lr, trees}，模型内部全是 GC 管的 list；参数 2..6（X, y 必填，rounds/depth/lr/min_leaf 可选）。
