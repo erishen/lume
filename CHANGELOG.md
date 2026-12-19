@@ -18,6 +18,10 @@ All notable changes to Lume are documented here. The format follows
   `gc_threshold_bytes` / `gc_ceiling_bytes` / `gc_request_bytes` /
   `gc_collections` / `pid`，把内存与 GC 从黑盒变成可抓取的指标。
   host-only，理由记在 `tests/builtin-parity.allow`。
+- **`tests/gc-knobs-gate.sh`**（接进 `make check`，Windows 免疫）：起真服务钉住
+  四件事——默认值 16MiB/2MiB、`1M`/`128K` 这种后缀能被解析、`128K` 阈值下每次
+  ~181KB 的请求确实在**请求边界**回收（`gc_collections` 逐次增长、`pending` 回落到
+  1KiB 量级）、`LUME_GC_CEILING=0` 被报成 0（不设上限）。
 
 ### Fixed
 

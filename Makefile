@@ -359,6 +359,14 @@ ifeq ($(strip $(IS_WINDOWS)),)
 HEADER_BYTE_GATE := header-byte-gate
 endif
 
+# GC knobs: the two env vars added for the 2026-12-19 prefork memory incident.
+# Same POSIX-only shape as the gates above (they need a live server to prove
+# vm_init parsed the environment and vm_after_request actually collected).
+GC_KNOBS_GATE :=
+ifeq ($(strip $(IS_WINDOWS)),)
+GC_KNOBS_GATE := gc-knobs-gate
+endif
+
 # `lint` is a POSIX-only prerequisite, same shape as the gates above. The
 # Windows branch of SRCS swaps in bridge stubs and the vendored BSD regex, and
 # MSYS2's -Wstrict-prototypes / -Wshadow fire all over that vendored code --
@@ -371,7 +379,7 @@ else
     CHECK_LINT := lint
 endif
 
-check: all $(CHECK_LINT) crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) progressive-map-gate typecheck-empty-list-arg-gate check-examples
+check: all $(CHECK_LINT) crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) $(GC_KNOBS_GATE) progressive-map-gate typecheck-empty-list-arg-gate check-examples
 
 # The interpreter half of `check`, split out so a lane that cannot build the
 # whole gate (Linux CI builds with WERROR=1 in the test job and has no
@@ -408,6 +416,10 @@ typecheck-empty-list-arg-gate: all
 # P3-1: DSL response header bytes must be HTTP field-value safe.
 header-byte-gate: all
 	@sh tests/header-byte-gate.sh
+
+# GC env knobs: defaults, suffixes, request-boundary collection, unbounded 0.
+gc-knobs-gate: all
+	@sh tests/gc-knobs-gate.sh
 
 # Windows lane regression for the host mirror of the 2026-11-09 diagnostic
 # fix: the five HTTP verbs must fail clearly, and the P17 SSE names must stay
@@ -730,7 +742,7 @@ tests/smoke-bin: tests/smoke.c $(CORE_OBJS) build/tests | $(AH_LIB)
 tests/tools-bin: tests/tools_driver.c $(CORE_OBJS) build/tests | $(AH_LIB)
 	$(CC) $(CFLAGS) -o $@ tests/tools_driver.c $(CORE_OBJS) $(AH_LIB) $(LDFLAGS) -lm
 
-test: all ui tests/smoke-bin tests/tools-bin
+test: all ui tests/smoke-bin tests/tools-bin $(GC_KNOBS_GATE)
 	chmod +x tests/run_all.sh && ./tests/run_all.sh
 
 # --- 仓库隐私闸门 (make treecheck) ----------------------------------------
@@ -884,7 +896,7 @@ asan: $(ASAN_TARGET) tests/smoke-bin-asan tests/tools-bin-asan tests/warmup-leak
 todo:
 	@grep -n '^ *- \[ \]' TODO.md || echo "TODO.md: nothing pending"
 
-.PHONY: all check dump dev dev-minimal invest invest-watch demo-sqlite demo-sqlite-watch query-demo query-demo-watch modules modules-watch modules-ui modules-ui-watch abac abac-watch react-ssr react-ssr-watch hub hub-watch run ui ui-items vsix image image-push test clean asan warmup-leakcheck sync-lang sync-lang-force check-sync check-parity check-version check-baseline treecheck deepcheck privacycheck privacy-audit pnpm-shim crypt-test lint check-examples typecheck-empty-list-arg-gate http-unavailable-gate todo
+.PHONY: all check dump dev dev-minimal invest invest-watch demo-sqlite demo-sqlite-watch query-demo query-demo-watch modules modules-watch modules-ui modules-ui-watch abac abac-watch react-ssr react-ssr-watch hub hub-watch run ui ui-items vsix image image-push test clean asan warmup-leakcheck sync-lang sync-lang-force check-sync check-parity check-version check-baseline treecheck deepcheck privacycheck privacy-audit pnpm-shim crypt-test lint check-examples typecheck-empty-list-arg-gate http-unavailable-gate gc-knobs-gate todo
 # lang/ is a pinned copy of the lume-core language tree (see lang/PIN).
 # Bump the pin with `make sync-lang`; watch for drift with `make check-sync`.
 # Files listed as host_owned in lang/PIN are never overwritten.
