@@ -186,6 +186,17 @@ import 同名、import 与用户声明（`let`/`func`）同名。注意：遮蔽
   "secret key must be 64 hex chars" 才发现。`sk` 是 64 hex 的私钥种子，`pk` 可由
   `ed25519_pubkey(sk)` 重新导出。
 
+### `strftime` 用本地时区，且曾把长模板静默变空
+`strftime(fmt, ts)` 走的是 **localtime**，不是 UTC：`1700000000` 在 CST 开发机上是
+`2023-11-15`，在默认 UTC 的容器里是 `2023-11-14`——同一份报表两边差一天。需要固定
+口径就把容器 `TZ` 钉死（`TZ=Asia/Shanghai`），或只用 `%s`（epoch 秒，与时区无关）
+自己算偏移。`now()` 给的是整数 epoch 秒（无小数）。
+另外它原来的实现是固定 `char[160]`，而 `strftime(3)` 在「放不下」和「格式非法」两种
+情况下**都**返回 0，于是任何展开超过 160 字节的模板都会静默变成 `""`（200 字节的
+模板返回空串，看起来像格式写错）。2026-12 改成按需扩容，超过 64KiB 才报
+`formatted output exceeds 64KiB`；空模板仍返回空串。`tests/builtin-format.lume`
+用一条 200 字节模板钉住这条行为。
+
 ### 出站 HTTP 内建真能用，但默认拒绝内网
 `http_get/post/put/patch/delete(url[, opts])` 的实现在 `lang/builtins_http.c`（裸 socket +
 手写 HTTP/1.1，libssl 只负责 TLS 那一层），返回 `{ok, status, body, err}`，`opts` 支持

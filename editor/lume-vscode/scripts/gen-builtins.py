@@ -162,7 +162,7 @@ DOC = {
     "now": ("当前时间戳（秒）。参数：无 → number。实现：lang/builtins.c"),
     "env": ("读环境变量；未设置或敏感变量名返回 null（与缺失同形，判断认证开关用 null 比较）。",
             "参数：name → string|null。实现：lang/builtins_fs.c"),
-    "strftime": ("时间戳格式化。参数：fmt, ts → string。实现：lang/builtins_fs.c"),
+    "strftime": ("按 strftime(3) 模板格式化 epoch 秒，**用本地时区**（localtime，同一时间戳在 UTC 容器与 CST 开发机上可能差一天）；输出长度按需扩容（旧实现固定 160 字节，超长模板会静默变空串），展开超过 64KiB 才报错；fmt 为空串返回空串，时间戳越界报错。参数：fmt, ts → string。实现：lang/builtins_fs.c"),
     "files": ("目录/文件清单。参数：path → list[string]。实现：lang/builtins_fs.c"),
     "read_file": ("读文件；不存在/不可读返回 null（文件过大置 VM error）。",
                   "参数：path → string。实现：lang/builtins_fs.c"),

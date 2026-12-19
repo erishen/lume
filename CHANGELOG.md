@@ -17,9 +17,18 @@ All notable changes to Lume are documented here. The format follows
   `-1.2`。**同一处公式在 `lume-core` 里同源存在，已在 lume-core 侧一并修复**
   （`src/builtins_math_quant_ratio.inc`），两边口径现在一致。
 
+- **`strftime()` 不再把长模板静默变空串**：实现用固定 `char[160]`，而 `strftime(3)`
+  在「缓冲区放不下」与「格式非法」两种情况下都返回 0， indistinguishable，于是展开
+  超过 160 字节的模板直接变成 `""`（实测 200 字节模板返回空串，看着像格式写错）。
+  改成按需扩容、超过 64KiB 才报错；空模板仍返回空串，时间戳越界改为明确报错。
+  另外文档写明它用的是 **本地时区**（`1700000000` 在 UTC 是 11-14、在 CST 是 11-15），
+  容器与开发机不钉 `TZ` 就会差一天。
+
 ### Added
 
-- **`tests/builtin-numeric.lume` + `make builtin-numeric-gate`**（已挂进 `make check`
+- **`tests/builtin-format.lume`**（并入 `make builtin-numeric-gate`）：4 条断言钉住
+  200 字节模板完整返回、空模板返回空串、`%s` epoch 往返、`%Y` 4 位。
+- **`tests/builtin-numeric.lume`** + `make builtin-numeric-gate`**（已挂进 `make check`
   与 `make test`）：38 条数值断言，钉住分布函数（`normcdf`/`erf`/`gamma`/`lgamma`/
   `igamma`/`ibeta`/`tdist_cdf`/`chisq_cdf` 到 1e-12）、`skew`/`kurtosis` 口径、
   `correlation`/`spearman`/`linreg`、`rsi` 与 `rsi_cutler` 的差异、`atr` 的 SMA 口径、

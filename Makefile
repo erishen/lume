@@ -434,10 +434,14 @@ gc-knobs-gate: all
 # 少算一条、退出码仍是 0，所以这里必须比 N，不能只看 rc——skew 少了 sqrt(n)、
 # kurtosis 漏 (n-1)^2 的那两个 bug 就是这么静默活下来的。
 BUILTIN_NUMERIC_OK ?= 38
+BUILTIN_FORMAT_OK ?= 4
 builtin-numeric-gate: all
 	@out=$$(./bin/lume tests/builtin-numeric.lume 2>&1); \
 	printf '%s\n' "$$out" | grep -Fq "numeric ok $(BUILTIN_NUMERIC_OK)" \
 		|| { echo "builtin-numeric-gate: expected 'numeric ok $(BUILTIN_NUMERIC_OK)'"; printf '%s\n' "$$out"; exit 1; }
+	@out=$$(./bin/lume tests/builtin-format.lume 2>&1); \
+	printf '%s\n' "$$out" | grep -Fq "format ok $(BUILTIN_FORMAT_OK)" \
+		|| { echo "builtin-numeric-gate: expected 'format ok $(BUILTIN_FORMAT_OK)'"; printf '%s\n' "$$out"; exit 1; }
 
 # The editor hint file is generated from the runtime registry (see
 # editor/lume-vscode/scripts/gen-builtins.py). --check fails when it drifts, so
