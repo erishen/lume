@@ -23,6 +23,17 @@ All notable changes to Lume are documented here. The format follows
   ~181KB 的请求确实在**请求边界**回收（`gc_collections` 逐次增长、`pending` 回落到
   1KiB 量级）、`LUME_GC_CEILING=0` 被报成 0（不设上限）。
 
+### Docs
+
+- `docs/LUME.md`：`server{}` 之后补「worker 池与内存旋钮」两条目——`WORKERS` / `WORKERS_MAX`
+  （默认 `2 × WORKERS`，硬顶 64）/ `POOL_BURST_IDLE_SECONDS` / `WORKER_MAX_REQUESTS` 与两个
+  GC 旋钮的默认值、`0` 的语义，并写明内存最坏情况要按 `WORKERS_MAX × 堆` 估；内建函数表补
+  `vm_stats()` 一行的字段与用法（按 `pid` 看、别 `sum`、非 Linux `rss_bytes` 为 0）。
+- `docs/PITFALLS.md` §7：把 prefork 内存放大写成运维条目——现象（只涨不落、只能重建
+  容器）、两条护栏（聚合下推数据层 / 按 worker 数下调 `LUME_GC_CEILING`）、以及
+  「`pid` 是独立序列不能数值 join、keep-alive 让 `count by (pid)` 长期停在 1~2」这两个
+  读指标时最容易误判的点。
+
 ### Fixed
 
 - **改 `Makefile` 里的 `LUME_VERSION` 之后 `make all` 不重编，`--version` 还报旧号。**

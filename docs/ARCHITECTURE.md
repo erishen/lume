@@ -100,8 +100,10 @@ main.c: parse_program ──> type_check_program ──> 解释执行 .lume 顶�
   为 prefork 部署准备的：每个 worker 有独立堆，一个「处理多少数据就分配多少」的
   handler 峰值会随数据量线性放大，乘上 worker 数就能顶穿容器内存上限（实测：一个
   每次抓取解析 2.4MB JSON 的 `/metrics`，24 个 worker 各约 100MB，2GB 容器被占满
-  且只涨不落）。默认值 16MB/2MB 在单 worker 下与旧行为一致；`LUME_WORKERS` 越大，
-  这两个值应越小。
+  且只涨不落）。默认值 16MB/2MB 在单 worker 下与旧行为一致；worker 越多，这两个值
+  应越小——注意池子有两层，`WORKERS_MAX`（默认 `2 × WORKERS`）才是内存上限对应的数。
+  池里 worker 长活时还有 `WORKER_MAX_REQUESTS`：服务满 N 个请求就退出换代，把
+  「进程不退出就永不归还的堆」（实测 SSR 大渲染可留 1GB 级）交给内核回收。
 - **`vm_stats()` 内建**：返回本进程的 `rss_bytes` / `gc_pending_bytes` /
   `gc_threshold_bytes` / `gc_ceiling_bytes` / `gc_request_bytes` /
   `gc_collections` / `pid`，供服务把自己的内存与 GC 状态挂到 `/metrics`。

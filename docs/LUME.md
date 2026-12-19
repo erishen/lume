@@ -74,6 +74,31 @@ DOCROOT=./www
 fork-per-connection、docroot `./www`)。所以本地写死端口、部署时用 `PORT` 覆盖
 不了字面量——要由环境变量接管,就**别在 `server{}` 里写该字段**。
 
+**worker 池与内存旋钮(进程级,只认环境变量)**:`workers` 也可用 `WORKERS` 兜底,但内存上限
+不是 `workers × 堆` —— 池子有两层:常驻 + 弹性。
+
+| 变量 | 默认 | 含义 |
+|---|---|---|
+| `WORKERS` | `0` | 常驻 worker 数(等价 `server { workers = N }`,字面量优先)。`0` = 用老的**fork-per-connection**,每连接一个进程 |
+| `WORKERS_MAX` | `2 × WORKERS` | 常驻 + 弹性的**总上限**(硬顶 64)。所有 slot 都被慢请求(LLM 往返、150s 诊断)占满、又有连接在等时才 fork 弹性 worker |
+| `POOL_BURST_IDLE_SECONDS` | `30` | 弹性 worker 闲置多久回收 |
+| `WORKER_MAX_REQUESTS` | `0` | 每个 worker 服务满 N 个请求就退出、由 master 换一个全新 COW 子进程(PHP-FPM `max_requests` 那一套)。`0` = 永不回收 |
+| `LUME_GC_CEILING` | `16M` | GC 阈值的上限(阈值按 2× 增长,到这里就不再涨)。支持 `K`/`M`/`G` 后缀;`0` = 不设上限(退回旧行为) |
+| `LUME_GC_REQUEST_BYTES` | `2M` | 单个请求累计分配超过该值 → 请求结束时立即回收 + `malloc_trim`;`0` = 不在请求边界回收 |
+
+后两个由 VM 初始化时读取,不进 `server{}`;前四个是 HTTP 层的事,只有 `WORKERS` 有
+`server{}` 里的字面量入口。
+
+**算内存要按 `WORKERS_MAX × 堆`**:每个 worker 都是独立进程、各自一整份堆,弹性 worker
+虽然闲置 30s 就回收,峰值仍能到常驻数的 2 倍。所以 `LUME_GC_CEILING` 要按 `WORKERS_MAX`
+往下调(8 个 worker 各攒 16MB 就是 128MB 垃圾,再乘 2 更糟)。`WORKER_MAX_REQUESTS` 是另一把
+更硬的保险:池里的 worker 长活时,一次大渲染留下的堆(实测可到 1GB 级)只有进程退出才还给
+系统;设成几千就能让「只涨不落」变成「涨到上限就换人」。
+
+想看清「哪个 worker 胖」用内建 `vm_stats()`(见内建函数表):它给的是**当前进程**的
+`rss_bytes` / `gc_pending_bytes` / `gc_collections` / `pid`,吐成带 `pid` 标签的指标即可
+逐 worker 观察。
+
 **静态资源**:`docroot` 里的文件按路径直接伺服(如 `/invest/app.js`、`/app.css`)。
 和多数 Web 服务器一样,`/` 默认映射到 `index.html`,且**无扩展名的路径会回退
 到同名 `.html`**(`GET /items` → `www/hello/items.html`;带扩展名或没有同名文件则
@@ -505,6 +530,7 @@ let cookie = get(get(r, "headers", {}), "set-cookie", "");   // 小写键名
 | `lock_file(path, 等待毫秒?)` | flock 排他锁(文件自动创建 0600;进程死自动释放;同进程再次调用会替换旧锁);拿到 → `true`,超时/失败 → `false` |
 | `unlock_file()` | 释放当前进程持有的 flock 锁 |
 | `tools()` | 已注册工具名列表(本地内建 + DSL `tool` + MCP `<server>/<tool>` + router 代理,排序) |
+| `vm_stats()` | 当前 worker 进程的 VM/GC 快照:`{ rss_bytes, gc_pending_bytes, gc_threshold_bytes, gc_ceiling_bytes, gc_request_bytes, gc_collections, pid }`。给 `/metrics` 观测用;prefork 下每个 worker 各一份,别直接 `sum`,要按 `pid` 看或取 `max`。非 Linux 平台 `rss_bytes` 为 0 |
 | `skills()` | 技能索引列表,每项 `{ name, desc }`(整理自 `SKILL.md` 目录,排序) |
 | `mcps()` | 读取 `./.data/mcp-servers-router.json` 并解析为列表;文件缺失/无效 → `null`(router 同步产物,离线时为空) |
 

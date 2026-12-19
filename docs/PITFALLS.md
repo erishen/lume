@@ -171,6 +171,16 @@ import 同名、import 与用户声明（`let`/`func`）同名。注意：遮蔽
 
 - **单维护者 + 嵌入式 C 库**：agent-httpd 是 git submodule，改动要
   「子模块提交 → push → Lume 根 bump → 独立项目 pull」四步，见 DEVELOPMENT.md。
+- **prefork 的内存是 `workers × 堆`，而 GC 默认值是按单 worker 定的**：垃圾只在
+  `bytes_allocated` 撞到阈值（1MB 起、2× 增长、上限 `LUME_GC_CEILING` 16MB）时才收，
+  所以「每个请求都把整张表搬进 DSL 对象」的 handler 峰值会随数据量线性放大——实测
+  `/metrics` 每次抓取读回 2.4MB 的 runs/deployments 再解析，24 个 worker 各自涨到
+  ~100MB，2GB 容器被顶穿，且**只涨不落**，只能重建容器。两条护栏：① 聚合/大表统计
+  下推到 SQL 或数据层，别把全表物化成对象；② `LUME_GC_CEILING` 按 worker 数下调、
+  `LUME_GC_REQUEST_BYTES`（默认 2MB）在请求边界兜一次回收。
+  「哪个 worker 胖」看内建 `vm_stats()` 的 `pid` 标签：它是**独立序列**，不能和
+  `lume_pid` 那条数值做 join；另外 Prometheus 复用 TCP 连接，一条连接整个生命周期由
+  一个 worker 服务，所以 `count by (pid)` 长期停在 1~2 是正常的，不是指标坏了。
 - **数据规模**：JSON + flock 是目标形态，适合个人/小团队内部工具；
   多人多租户、大数据量请另选型（但 SQLite/PG/MySQL 驱动已插件化，`sql_query` 可直接用）。
 
