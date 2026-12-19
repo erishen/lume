@@ -387,7 +387,7 @@ else
     CHECK_LINT := lint
 endif
 
-check: all $(CHECK_LINT) crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) $(GC_KNOBS_GATE) builtins-doc-gate $(EDITOR_JUMP_GATE) progressive-map-gate typecheck-empty-list-arg-gate check-examples
+check: all $(CHECK_LINT) crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) $(GC_KNOBS_GATE) builtin-numeric-gate builtins-doc-gate $(EDITOR_JUMP_GATE) progressive-map-gate typecheck-empty-list-arg-gate check-examples
 
 # The interpreter half of `check`, split out so a lane that cannot build the
 # whole gate (Linux CI builds with WERROR=1 in the test job and has no
@@ -428,6 +428,16 @@ header-byte-gate: all
 # GC env knobs: defaults, suffixes, request-boundary collection, unbounded 0.
 gc-knobs-gate: all
 	@sh tests/gc-knobs-gate.sh
+
+# 数值口径回归：tests/builtin-numeric.lume 逐条断言分布函数、skew/kurtosis、
+# 技术指标平滑方式与单位口径。脚本自身只打印 "numeric ok N"，断言失败也只
+# 少算一条、退出码仍是 0，所以这里必须比 N，不能只看 rc——skew 少了 sqrt(n)、
+# kurtosis 漏 (n-1)^2 的那两个 bug 就是这么静默活下来的。
+BUILTIN_NUMERIC_OK ?= 38
+builtin-numeric-gate: all
+	@out=$$(./bin/lume tests/builtin-numeric.lume 2>&1); \
+	printf '%s\n' "$$out" | grep -Fq "numeric ok $(BUILTIN_NUMERIC_OK)" \
+		|| { echo "builtin-numeric-gate: expected 'numeric ok $(BUILTIN_NUMERIC_OK)'"; printf '%s\n' "$$out"; exit 1; }
 
 # The editor hint file is generated from the runtime registry (see
 # editor/lume-vscode/scripts/gen-builtins.py). --check fails when it drifts, so
@@ -762,7 +772,7 @@ tests/smoke-bin: tests/smoke.c $(CORE_OBJS) build/tests | $(AH_LIB)
 tests/tools-bin: tests/tools_driver.c $(CORE_OBJS) build/tests | $(AH_LIB)
 	$(CC) $(CFLAGS) -o $@ tests/tools_driver.c $(CORE_OBJS) $(AH_LIB) $(LDFLAGS) -lm
 
-test: all ui tests/smoke-bin tests/tools-bin $(GC_KNOBS_GATE)
+test: all ui tests/smoke-bin tests/tools-bin $(GC_KNOBS_GATE) builtin-numeric-gate
 	chmod +x tests/run_all.sh && ./tests/run_all.sh
 
 # --- 仓库隐私闸门 (make treecheck) ----------------------------------------

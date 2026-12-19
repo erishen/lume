@@ -6,8 +6,27 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **`skew()` / `kurtosis()` 公式修正（数值结果会变）**：`skew` 算的是
+  `g1·n/((n-1)(n-2))`，少了 `sqrt(n)` 那层换算，结果随 n 漂移且永远对不上
+  pandas/R；正确是调整后 Fisher-Pearson `G1 = sqrt(n(n-1))/(n-2)·g1`。
+  `kurtosis` 的 `sum(d^4)/s^4` 漏了 `(n-1)^2` 因子（分子分母还各留一个 `(n-1)`），
+  导致接近 `-(n-1)^2` 量级的荒谬值。实测：`skew([1,2,3,4,10])` 由 `0.212132`
+  变为 `1.697056`（pandas 一致），`kurtosis([1,2,3,4,5,6])` 由 `-6.048` 变为
+  `-1.2`。**同一处公式在 `lume-core` 里同源存在，已在 lume-core 侧一并修复**
+  （`src/builtins_math_quant_ratio.inc`），两边口径现在一致。
+
 ### Added
 
+- **`tests/builtin-numeric.lume` + `make builtin-numeric-gate`**（已挂进 `make check`
+  与 `make test`）：38 条数值断言，钉住分布函数（`normcdf`/`erf`/`gamma`/`lgamma`/
+  `igamma`/`ibeta`/`tdist_cdf`/`chisq_cdf` 到 1e-12）、`skew`/`kurtosis` 口径、
+  `correlation`/`spearman`/`linreg`、`rsi` 与 `rsi_cutler` 的差异、`atr` 的 SMA 口径、
+  `bollinger`/`ewma`、收益率单位（小数 vs 百分数）、`sha256`/`hmac_sha256`/`base64`/
+  `hex_decode` 已知向量、以及 `ed25519` 的 `sk`/`pk` 字段名 + 签验闭环。门禁比的是
+  `numeric ok 38` 这个计数而不是退出码——脚本里断言失败只是少算一条、rc 仍是 0，
+  「只看 rc」正是这两个 bug 能静默活到现在的原因。
 - **GC 可调 + 请求边界回收**：`LUME_GC_CEILING`（threshold 翻倍上限，默认 16MB，
   `0` = 不设上限）与 `LUME_GC_REQUEST_BYTES`（请求结束时的强制回收阈值，默认
   2MB，`0` = 关闭）。`vm_after_request()` 在请求边界检查本轮分配量，超阈值就
@@ -24,6 +43,11 @@ All notable changes to Lume are documented here. The format follows
   1KiB 量级）、`LUME_GC_CEILING=0` 被报成 0（不设上限）。
 
 ### Docs
+
+- `builtins.lume` 三条说明纠错：`ed25519_keypair()` 返回的是 **`{sk, pk}`**（原写
+  `{secret, public}`，照文档取会静默拿到空串）；`atr` 是 TR 的**简单平均（SMA）**，
+  不是原文写的 Wilder 平滑；`skew` / `kurtosis` 写明是调整后 Fisher-Pearson `G1` 与
+  无偏超额 `G2`（正态 = 0，与 pandas/R type=2 一致）。`docs/PITFALLS.md` 补上这三条口径。
 
 - `docs/LUME.md`：`server{}` 之后补「worker 池与内存旋钮」两条目——`WORKERS` / `WORKERS_MAX`
   （默认 `2 × WORKERS`，硬顶 64）/ `POOL_BURST_IDLE_SECONDS` / `WORKER_MAX_REQUESTS` 与两个

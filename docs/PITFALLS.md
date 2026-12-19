@@ -169,6 +169,22 @@ import 同名、import 与用户声明（`let`/`func`）同名。注意：遮蔽
 - **序列内建等长、前置 NaN**：`rolling_*` / `rsi` / `macd` / `bollinger` / `kdj` 输出与
   输入等长、不足窗口的前缀填 `NaN`（方便直接和价格画在一起）；唯一例外是
   `pct_change`，长度是 `n-1`。`ewma` 用首值作种子，所以没有前置 NaN。
+- **`atr` 是简单平均，不是 Wilder**：`atr(h,l,c,period)` 逐根算
+  `TR = max(h-l, |h-prev_c|, |l-prev_c|)`，再对最近 `period` 根取**算术平均**（SMA）。
+  多数行情软件默认的是 Wilder RMA（递推、分母恒为 period），同一段数据会差几倍平滑
+  速度（实测 `[.., 1.333, 1.5, 1.733, 1.9]` vs Wilder `[.., 1.389, 1.659, 1.773]`）。
+  要和看盘软件对齐就自己写递推，别拿 `atr` 直接比。
+- **`skew` / `kurtosis` 的口径钉在 G1 / G2 上**：`skew` 是调整后 Fisher-Pearson
+  `G1 = sqrt(n(n-1))/(n-2)·g1`，`kurtosis` 是无偏超额 `G2`（正态 = 0），两者都与
+  `pandas Series.skew()/kurt()`、R `e1071` type=2 一致。2026-12 之前这两个公式是错的
+  （`skew` 少了 `sqrt(n)` 换算、`kurtosis` 漏了 `(n-1)^2` 因子），`[1,2,3,4,10]` 的偏度
+  算成 `0.212`（应 `1.697`）、`1..6` 的峰度算成 `-6.048`（应 `-1.2`），而文档一直写着
+  「与 pandas 一致」——**文档说对了不等于代码做对了**，所以现在由
+  `tests/builtin-numeric.lume` + `make builtin-numeric-gate` 逐值钉住，断言数少一条就红。
+- **`ed25519_keypair()` 的字段是 `sk` / `pk`**：不是 `secret` / `public`。写错名字
+  `get(kp, "secret", "")` 会**静默拿到空串**，直到 `ed25519_sign()` 报
+  "secret key must be 64 hex chars" 才发现。`sk` 是 64 hex 的私钥种子，`pk` 可由
+  `ed25519_pubkey(sk)` 重新导出。
 
 ### 出站 HTTP 内建真能用，但默认拒绝内网
 `http_get/post/put/patch/delete(url[, opts])` 的实现在 `lang/builtins_http.c`（裸 socket +

@@ -314,7 +314,7 @@ DOC.update({
     "ed25519_pubkey": "由 64 hex 的 Ed25519 私钥导出公钥（32 字节 → 64 hex）。参数：secret_hex → string。",
     "ed25519_sign": "Ed25519 确定性签名 → 128 hex。参数：message, secret_hex → string。",
     "ed25519_verify": "验签 → bool；签名/公钥格式不对或验不过都返回 false。参数：message, sig_hex, pub_hex。",
-    "ed25519_keypair": "生成 {secret, public} 两个 hex 字段；没有安全随机源时报错（不会退回弱随机）。参数：无。",
+    "ed25519_keypair": "生成 {sk, pk} 两个 hex 字段（sk 64 hex 私钥种子、pk 64 hex 公钥）；这两个字段名是固定的，取 secret/public 会拿到空串。没有安全随机源时报错（不退回弱随机）。参数：无。",
     "crypt_verify": "crypt(3) 校验 hash 与明文 → bool；bcrypt $2* 只有 host 侧支持，缺支持时报错。参数：hash, password。",
     "const_time_eq": "常量时间比较两个字符串（长度不同也不提前返回，防时序侧信道）→ bool。参数：a, b。",
 
@@ -355,7 +355,7 @@ DOC.update({
     "pct_change": "逐期百分比变化 ×100（前值为 0 得 NaN），长度 n-1、不是等长。参数：prices → list。",
     "kdj": "KDJ：返回 {rsv, k, d, j} 四条等长序列（前置 NaN），要求三输入等长、period>=2。参数：high, low, close, period → map。",
     "williams_r": "威廉 %R（-100..0）：等长输出、前置 NaN，三输入等长、period>=2。参数：high, low, close, period → list。",
-    "atr": "平均真实波幅（Wilder 平滑）：等长输出、前置 NaN，period>=1。参数：high, low, close, period → list。",
+    "atr": "平均真实波幅：逐根取 TR=max(h-l, |h-prev_c|, |l-prev_c|)，再对最近 period 根的 TR 做简单平均（SMA，不是 Wilder RMA，所以与多数行情软件的 ATR 数值不同）。等长输出、前置 period-1 个 NaN。参数：high, low, close, period → list。",
     "obv": "能量潮：收涨加量、收跌减量、平盘不动，等长输出，要求两输入等长且 n>=2。参数：close, volume → list。",
     "rsi": "Wilder RSI（0..100）：等长输出，前 window 个为 NaN，window∈[1, len-1]。参数：prices, window → list。",
     "rsi_cutler": "Cutler 版 RSI：用简单均值代替 Wilder 平滑，输出与长度约束同 rsi。参数：prices, window → list。",
@@ -382,8 +382,8 @@ DOC.update({
     "correlation": "Pearson 相关系数，等长 n>=2，任一序列恒定时报错。参数：a, b → float。",
     "linreg": "最小二乘线性回归 → {slope, intercept, r2}；x 恒定时报错（y 恒定时 r2 记为 1 或 NaN）。参数：x, y → map。",
     "spearman": "Spearman 秩相关（并列取平均秩），等长 n>=2。参数：a, b → float。",
-    "skew": "样本偏度（Fisher-Pearson 调整式，正态≈0），n>=3，恒定时报错。参数：x → float。",
-    "kurtosis": "超额峰度（正态≈0，样本无偏式），n>=4，恒定时报错。参数：x → float。",
+    "skew": "调整后 Fisher-Pearson 偏度 G1 = sqrt(n(n-1))/(n-2)·g1，g1 = m3/m2^1.5。与 pandas Series.skew()、R e1071 type=2 一致；对称分布≈0，右偏为正。n>=3，恒定时报错。参数：x → float。",
+    "kurtosis": "无偏超额峰度 G2 = n(n+1)/((n-1)(n-2)(n-3))·Σd⁴/s⁴ − 3(n-1)²/((n-2)(n-3))，以样本标准差 s 为基准。正态≈0，与 pandas Series.kurt()、R e1071 type=2 一致。n>=4，恒定时报错。参数：x → float。",
 
     # 机器学习（lang/builtins_math_gbdt.inc，纯解释器路径，无原生后端）
     "gbdt_fit": "平方损失梯度提升回归树，训练出模型 map {base, lr, trees}，模型内部全是 GC 管的 list；参数 2..6（X, y 必填，rounds/depth/lr/min_leaf 可选）。",

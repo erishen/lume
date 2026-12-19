@@ -259,7 +259,7 @@ func ed25519_sign(message, secret_hex) {}  // 实现: lang/builtins_crypt.c
 // 验签 → bool；签名/公钥格式不对或验不过都返回 false。参数：message, sig_hex, pub_hex。
 func ed25519_verify(message, sig_hex, pub_hex) {}  // 实现: lang/builtins_crypt.c
 
-// 生成 {secret, public} 两个 hex 字段；没有安全随机源时报错（不会退回弱随机）。参数：无。
+// 生成 {sk, pk} 两个 hex 字段（sk 64 hex 私钥种子、pk 64 hex 公钥）；这两个字段名是固定的，取 secret/public 会拿到空串。没有安全随机源时报错（不退回弱随机）。参数：无。
 func ed25519_keypair() {}  // 实现: lang/builtins_crypt.c
 
 // crypt(3) 校验 hash 与明文 → bool；bcrypt $2* 只有 host 侧支持，缺支持时报错。参数：hash, password。
@@ -363,7 +363,7 @@ func kdj(high, low, close, period) {}  // 实现: lang/builtins_math.c
 // 威廉 %R（-100..0）：等长输出、前置 NaN，三输入等长、period>=2。参数：high, low, close, period → list。
 func williams_r(high, low, close, period) {}  // 实现: lang/builtins_math.c
 
-// 平均真实波幅（Wilder 平滑）：等长输出、前置 NaN，period>=1。参数：high, low, close, period → list。
+// 平均真实波幅：逐根取 TR=max(h-l, |h-prev_c|, |l-prev_c|)，再对最近 period 根的 TR 做简单平均（SMA，不是 Wilder RMA，所以与多数行情软件的 ATR 数值不同）。等长输出、前置 period-1 个 NaN。参数：high, low, close, period → list。
 func atr(high, low, close, period) {}  // 实现: lang/builtins_math.c
 
 // 能量潮：收涨加量、收跌减量、平盘不动，等长输出，要求两输入等长且 n>=2。参数：close, volume → list。
@@ -434,10 +434,10 @@ func linreg(x, y) {}  // 实现: lang/builtins_math.c
 // Spearman 秩相关（并列取平均秩），等长 n>=2。参数：a, b → float。
 func spearman(a, b) {}  // 实现: lang/builtins_math.c
 
-// 样本偏度（Fisher-Pearson 调整式，正态≈0），n>=3，恒定时报错。参数：x → float。
+// 调整后 Fisher-Pearson 偏度 G1 = sqrt(n(n-1))/(n-2)·g1，g1 = m3/m2^1.5。与 pandas Series.skew()、R e1071 type=2 一致；对称分布≈0，右偏为正。n>=3，恒定时报错。参数：x → float。
 func skew(x) {}  // 实现: lang/builtins_math.c
 
-// 超额峰度（正态≈0，样本无偏式），n>=4，恒定时报错。参数：x → float。
+// 无偏超额峰度 G2 = n(n+1)/((n-1)(n-2)(n-3))·Σd⁴/s⁴ − 3(n-1)²/((n-2)(n-3))，以样本标准差 s 为基准。正态≈0，与 pandas Series.kurt()、R e1071 type=2 一致。n>=4，恒定时报错。参数：x → float。
 func kurtosis(x) {}  // 实现: lang/builtins_math.c
 
 // ── 机器学习（GBDT） ──

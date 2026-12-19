@@ -1,0 +1,95 @@
+// 内建数值回归 —— 把「文档写过的口径」钉成断言，防止公式被改坏却没人发现。
+//
+// 起因：skew 少了 sqrt(n) 换算、kurtosis 漏了 (n-1)^2 因子，两者安静地错了很久，
+// 文档还写着「与 pandas/R 一致」。这里逐条比对参考值，口径一旦漂移就 red。
+// 参考值来自 pandas / R e1071(type=2) / 纯 stdlib Python 实现三方交叉核对。
+// 运行：make && bin/lume tests/builtin-numeric.lume
+
+let ok = 0;
+
+func near(a: float, b: float, tol: float, name: string): bool {
+  if (abs(a - b) <= tol) { return true; }
+  print("mismatch " + name + ": got " + str(a) + " want " + str(b));
+  return false;
+}
+
+// ---- 分布函数（1e-12 级）--------------------------------------------------
+if (near(normcdf(0.5), 0.6914624612740131, 1e-12, "normcdf")) { ok = ok + 1; }
+if (near(erf(0.5), 0.5204998778130465, 1e-12, "erf")) { ok = ok + 1; }
+if (near(gamma(2.5), 1.329340388179137, 1e-12, "gamma")) { ok = ok + 1; }
+if (near(lgamma(2.5), 0.2846828704729192, 1e-12, "lgamma")) { ok = ok + 1; }
+if (near(igamma(2, 3), 0.8008517265285442, 1e-12, "igamma")) { ok = ok + 1; }
+if (near(ibeta(2, 3, 0.4), 0.5248, 1e-12, "ibeta")) { ok = ok + 1; }
+if (near(tdist_cdf(1.5, 10), 0.9177463367772797, 1e-12, "tdist_cdf")) { ok = ok + 1; }
+if (near(chisq_cdf(3.84, 1), 0.9499564787512951, 1e-12, "chisq_cdf")) { ok = ok + 1; }
+
+// ---- 描述统计：偏度/峰度的口径 --------------------------------------------
+// [1,2,3,4,10]：pandas Series.skew() = 1.697056274847714（G1）。
+// 旧公式 g1*n/((n-1)(n-2)) 会给出 0.212132，随 n 漂移且永远对不上 pandas。
+if (near(skew([1, 2, 3, 4, 10]), 1.697056274847714, 1e-9, "skew G1")) { ok = ok + 1; }
+// [1..6]：pandas Series.kurt() = -1.2（无偏超额 G2）。旧公式给 -6.048。
+if (near(kurtosis([1, 2, 3, 4, 5, 6]), -1.2, 1e-9, "kurtosis G2")) { ok = ok + 1; }
+// 对称序列偏度必须为 0，峰度必须是负数（均匀分布 = -1.2 型）。
+if (near(skew([1, 2, 3, 4, 5]), 0.0, 1e-12, "skew symmetric")) { ok = ok + 1; }
+if (near(kurtosis([2, 4, 6, 8, 10]), -1.2, 1e-9, "kurtosis linear")) { ok = ok + 1; }
+
+// ---- 相关性 / 回归 -------------------------------------------------------
+if (near(correlation([1, 2, 3, 4, 5, 6], [2, 1, 4, 3, 6, 5]), 0.8285714285714286, 1e-12, "correlation")) { ok = ok + 1; }
+if (near(spearman([1, 2, 3, 4, 5, 6], [2, 1, 4, 3, 6, 5]), 0.8285714285714286, 1e-12, "spearman")) { ok = ok + 1; }
+let lr = linreg([1, 2, 3, 4, 5, 6], [2, 1, 4, 3, 6, 5]);
+if (near(get(lr, "slope", 0.0), 0.8285714285714286, 1e-12, "linreg slope")) { ok = ok + 1; }
+if (near(get(lr, "intercept", 0.0), 0.6, 1e-12, "linreg intercept")) { ok = ok + 1; }
+if (near(get(lr, "r2", 0.0), 0.686530612244898, 1e-12, "linreg r2")) { ok = ok + 1; }
+
+// ---- 技术指标：平滑口径 --------------------------------------------------
+// RSI 前 period 位是 NaN；Wilder 与 Cutler 在同一段数据上必须给出不同值，
+// 否则说明两个内建退化成了同一个实现。
+let rw = rsi([10, 11, 10.5, 12, 11.5, 13, 12.5, 14], 3);
+if (near(rw[3], 83.33333333333334, 1e-9, "rsi wilder")) { ok = ok + 1; }
+if (near(rw[7], 82.0952380952381, 1e-9, "rsi wilder last")) { ok = ok + 1; }
+let rc = rsi_cutler([10, 11, 10.5, 12, 11.5, 13, 12.5, 14], 3);
+if (near(rc[3], 83.33333333333334, 1e-9, "rsi_cutler")) { ok = ok + 1; }
+if (near(rc[7], 85.7142857142857, 1e-9, "rsi_cutler last")) { ok = ok + 1; }
+
+// ATR 是 TR 的简单平均（不是 Wilder RMA）：[.., 1.3333, 1.5, 1.7333, 1.9]。
+// Wilder 口径会是 [.., 1.3889, 1.6593, 1.7728]，两者必须能区分开。
+let at = atr([10, 11, 12, 11, 13, 14], [9, 10, 11, 10, 11, 12], [9.5, 10.5, 11.5, 10.8, 12.4, 13.2], 3);
+if (near(at[2], 1.3333333333333333, 1e-9, "atr sma first")) { ok = ok + 1; }
+if (near(at[5], 1.9, 1e-9, "atr sma last")) { ok = ok + 1; }
+
+// 布林带：上下轨到中轨的距离必须等于 2 倍样本标准差。
+let bb = bollinger([10, 11, 12, 13, 14], 5, 2);
+let bm = get(bb, "mid", []);
+let bu = get(bb, "upper", []);
+let bs = rolling_stddev([10, 11, 12, 13, 14], 5)[4];
+if (near(bu[4] - bm[4], 2.0 * bs, 1e-9, "bollinger width")) { ok = ok + 1; }
+
+// EWMA 以首值作种子，不是 SMA 起步。
+let ew = ewma([10, 11, 12, 11, 13], 0.3);
+if (near(ew[0], 10.0, 1e-12, "ewma seed")) { ok = ok + 1; }
+if (near(ew[1], 10.3, 1e-12, "ewma step")) { ok = ok + 1; }
+
+// ---- 单位口径：收益率是小数、pct_change 是百分数 -------------------------
+if (near(cumulative_return([100, 110]), 0.1, 1e-12, "cumulative_return decimal")) { ok = ok + 1; }
+if (near(pct_change([1, 2, 4])[0], 100.0, 1e-12, "pct_change percent")) { ok = ok + 1; }
+if (near(max_drawdown([100, 80, 90]), 20.0, 1e-12, "max_drawdown percent")) { ok = ok + 1; }
+
+// ---- 摘要算法（已知向量）------------------------------------------------
+if (sha256("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") { ok = ok + 1; }
+if (hmac_sha256("key", "msg") == "2d93cbc1be167bcb1637a4a23cbff01a7878f0c50ee833954ea5221bb1b8c628") { ok = ok + 1; }
+if (hex_decode("414243") == "ABC") { ok = ok + 1; }
+if (base64_encode("ABC") == "QUJD") { ok = ok + 1; }
+
+// ---- Ed25519：keypair 的字段名是 sk/pk，且签验必须闭环 -------------------
+// 老文档写 {secret, public}，脚本照着取会静默拿到空串，这里把它钉死。
+let kp = ed25519_keypair();
+let sk = get(kp, "sk", "");
+let pk = get(kp, "pk", "");
+if (len(sk) == 64) { ok = ok + 1; } else { print("mismatch ed25519 sk len: " + str(len(sk))); }
+if (len(pk) == 64) { ok = ok + 1; } else { print("mismatch ed25519 pk len: " + str(len(pk))); }
+if (ed25519_pubkey(sk) == pk) { ok = ok + 1; } else { print("mismatch ed25519 pubkey derivation"); }
+let sig = ed25519_sign("lume", sk);
+if (ed25519_verify("lume", sig, pk)) { ok = ok + 1; } else { print("mismatch ed25519 verify"); }
+if (not ed25519_verify("lume!", sig, pk)) { ok = ok + 1; } else { print("mismatch ed25519 tamper"); }
+
+print("numeric ok " + str(ok));
