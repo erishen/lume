@@ -29,6 +29,11 @@ All notable changes to Lume are documented here. The format follows
   （默认 `2 × WORKERS`，硬顶 64）/ `POOL_BURST_IDLE_SECONDS` / `WORKER_MAX_REQUESTS` 与两个
   GC 旋钮的默认值、`0` 的语义，并写明内存最坏情况要按 `WORKERS_MAX × 堆` 估；内建函数表补
   `vm_stats()` 一行的字段与用法（按 `pid` 看、别 `sum`、非 Linux `rss_bytes` 为 0）。
+- `editor/lume-vscode/builtins.lume` 与注册表重新对齐（51 → 140 个内建）：生成器改成两层
+  ——手写说明的「精讲」条目 + 其余名字的自动条目（签名取 `typecheck.c` 的 arity 表、
+  实现位置从 `lang/*.c|*.inc` 里找、`host-only` 按 `tests/builtin-parity.allow` 标注），
+  不再因为“没人写说明”而拒绝生成。新增 `--check`（只校验漂移）与 `make builtins-doc-gate`，
+  挂进 `make check` 与 `make check-sync`。
 - `docs/PITFALLS.md` §7：把 prefork 内存放大写成运维条目——现象（只涨不落、只能重建
   容器）、两条护栏（聚合下推数据层 / 按 worker 数下调 `LUME_GC_CEILING`）、以及
   「`pid` 是独立序列不能数值 join、keep-alive 让 `count by (pid)` 长期停在 1~2」这两个

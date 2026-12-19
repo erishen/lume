@@ -5,9 +5,20 @@
 保证与运行时零漂移。每个函数带详细说明（行为/边界/实现位置），供编辑器
 “跳转到定义”与大纲参考；文件不会被编译或 import。
 
+两层来源：
+  - 下面 SIG/DOC/IMPL 里手写的条目 = 有行为说明的“精讲”组；
+  - 其余注册表里的名字（密码学、HTTP 客户端、金融/ML 序列内建等）= 自动条目：
+    签名取 lang/typecheck.c 的 arity 表，实现位置从 lang/*.c|*.inc 里找定义，
+    说明标成“待补”。这样加内建时不会因为没人写说明而拒绝生成（旧脚本会
+    sys.exit，于是文件只能一直落后于注册表——2026-12-19 时 51 vs 140）。
+    host-only 的名字（tests/builtin-parity.allow 的 [host-only] 段）会标注出来，
+    因为 lume-core 没有它们。
+
 用法（在 lume 仓库根目录）:
-    python3 editor/lume-vscode/scripts/gen-builtins.py
+    python3 editor/lume-vscode/scripts/gen-builtins.py          # 重新生成
+    python3 editor/lume-vscode/scripts/gen-builtins.py --check  # 只校验是否漂移
 """
+import glob
 import re
 import sys
 import os
@@ -15,12 +26,66 @@ import os
 ROOT = os.path.dirname(os.path.abspath(__file__)) + "/../../.."
 OUT = os.path.join(ROOT, "editor/lume-vscode/builtins.lume")
 
-# ---- 权威来源：interp.c 注册表 ----
+# ---- 权威来源：interp.c 注册表（名字 → b_xxx 入口）----
 src = open(os.path.join(ROOT, "lang/interp.c"), encoding="utf-8").read()
 m = re.search(r"void bridge_seed_builtins\(VM \*vm\) \{(.*?)\n    \};", src, re.S)
 if not m:
     sys.exit("interp.c 注册表未找到")
-names = re.findall(r'\{"([A-Za-z_][A-Za-z0-9_]*)",\s*b_', m.group(1))
+REG = []          # [(name, bfunc)]，保持注册顺序、去重
+seen = set()
+for name, bfunc in re.findall(r'\{"([A-Za-z_][A-Za-z0-9_]*)",\s*(b_[A-Za-z0-9_]+)\}', m.group(1)):
+    if name not in seen:
+        seen.add(name)
+        REG.append((name, bfunc))
+names = [n for n, _ in REG]
+
+# ---- 签名兜底：typecheck.c 的 arity 表（{"name", min, max}，max=-1 表示可变）----
+_ty = open(os.path.join(ROOT, "lang/typecheck.c"), encoding="utf-8").read()
+ARITY = {n: (int(a), int(b))
+         for n, a, b in re.findall(r'\{"([a-z_][a-z0-9_]*)",\s*(-?\d+),\s*(-?\d+)\}', _ty)}
+
+# ---- 实现位置兜底：在全仓 lang/ 里找 b_xxx 的定义（.inc 也算，gbdt 就在里面）----
+_impl_of_bfunc = {}
+for _f in sorted(glob.glob(os.path.join(ROOT, "lang", "*.c")) +
+                 glob.glob(os.path.join(ROOT, "lang", "*.inc"))):
+    _t = open(_f, encoding="utf-8").read()
+    for _, _bf in REG:
+        if _bf in _impl_of_bfunc:
+            continue
+        if re.search(r"\bValue\s+%s\s*\(" % re.escape(_bf), _t):
+            _impl_of_bfunc[_bf] = os.path.relpath(_f, ROOT)
+
+
+def _impl(name, bfunc):
+    if name in IMPL:
+        return IMPL[name]
+    return _impl_of_bfunc.get(bfunc, "lang/（未定位）")
+
+
+def _sig_auto(name, bfunc):
+    """没有手写签名时，按 arity 生成一个足够用的提示签名。"""
+    if name in SIG:
+        return SIG[name]
+    lo, hi = ARITY.get(name, (0, -1))
+    letters = "abcdefgh"[:6]
+    if hi < 0:
+        fixed = [letters[i] for i in range(min(lo, len(letters)))]
+        return name + "(" + ", ".join(fixed + ["..."]) + ")"
+    return name + "(" + ", ".join(letters[:hi]) + ")"
+
+
+# ---- host-only 名单（core 没有的内建）----
+_host_only = set()
+_allow = os.path.join(ROOT, "tests/builtin-parity.allow")
+if os.path.exists(_allow):
+    _sec = None
+    for _line in open(_allow, encoding="utf-8"):
+        _line = _line.strip()
+        if _line.startswith("["):
+            _sec = _line.strip("[]")
+            continue
+        if _sec == "host-only" and _line and not _line.startswith("#"):
+            _host_only.add(_line.split()[0])
 
 # ---- 每个函数的：签名 / 实现文件 / 详细说明 ----
 SIG = {
@@ -179,17 +244,27 @@ GROUPS = [
     ("DOM / 渲染", ["el", "render", "html"]),
 ]
 
-missing = [n for n in names if n not in DOC or n not in IMPL or n not in SIG]
-extra = [n for n in DOC if n not in names]
-if missing or extra:
-    sys.exit(f"清单不一致: missing={missing} extra={extra}")
+curated = set(DOC)
+stale = sorted(n for n in DOC if n not in names)
+if stale:
+    sys.exit(f"手写说明里有注册表已没有的名字: {stale}（删掉对应条目再生成）")
+no_arity = sorted(n for n in names if n not in ARITY and n not in SIG)
+if no_arity:
+    sys.exit(f"typecheck.c 的 arity 表缺这些名字，签名无从生成: {no_arity}")
+curated_groups = {n for _, g in GROUPS for n in g}
+ungrouped = sorted(curated - curated_groups)
+if ungrouped:
+    sys.exit(f"有手写说明但没放进 GROUPS: {ungrouped}")
+auto = [n for n in names if n not in curated]
 
 lines = [
     "// Lume 内置函数声明 —— 由 C 运行时提供，非 .lume 源码定义。",
     "// 本文件仅供编辑器“跳转到定义 / 大纲”参考（Ctrl+Click 内置函数跳到这里），",
     "// 不会被编译或 import。每个函数附行为说明与实现位置。",
-    f"// 生成来源：interp.c bridge_seed_builtins() 注册表（{len(names)} 个）。",
-    f"// 生成脚本：editor/lume-vscode/scripts/gen-builtins.py（lume 加内置后重跑即可）。",
+    f"// 生成来源：interp.c bridge_seed_builtins() 注册表（{len(names)} 个；"
+    f"{len(curated)} 个有手写说明，{len(auto)} 个是自动条目）。",
+    "// 生成脚本：editor/lume-vscode/scripts/gen-builtins.py（lume 加内置后重跑即可，",
+    "//          `--check` 只校验漂移，接在 `make check` 的 builtins-doc-gate 里）。",
     "",
 ]
 for title, group in GROUPS:
@@ -204,5 +279,46 @@ for title, group in GROUPS:
         lines.append(f"func {SIG[n]} {{}}  // 实现: {IMPL[n]}")
         lines.append("")
 
-open(OUT, "w", encoding="utf-8").write("\n".join(lines).rstrip() + "\n")
-print(f"builtins.lume 已生成：{len(names)} 个内置函数（{OUT}）")
+if auto:
+    lines.append("// ── 其他内建（自动条目：签名取自 typecheck.c 的 arity，说明待补）──")
+    lines.append("//")
+    lines.append("// 这一组是机械生成的：能跳到定义、能看到参数个数与实现文件，但没有行为/边界/报错文案。")
+    lines.append("// 要升级成精讲条目，就在本脚本的 SIG/DOC/IMPL 里补上并加进 GROUPS 再重跑；")
+    lines.append("// docs/LUME.md 的内建表是写说明的现成底稿。")
+    lines.append("")
+    reg_map = dict(REG)
+    for n in sorted(auto):
+        bf = reg_map[n]
+        lo, hi = ARITY.get(n, (0, -1))
+        notes = []
+        if n in _host_only:
+            notes.append("host-only（lume-core 没有）")
+        if bf != "b_" + n:
+            notes.append(f"注册表复用 {bf}（别名）")
+        comment = f"参数 {lo}..{'任意' if hi < 0 else hi}"
+        if notes:
+            comment += "；" + "；".join(notes)
+        comment += "。行为说明待补"
+        lines.append(f"// {comment}")
+        lines.append(f"func {_sig_auto(n, bf)} {{}}  // 实现: {_impl(n, bf)}")
+        lines.append("")
+
+body = "\n".join(lines).rstrip() + "\n"
+declared = re.findall(r"(?m)^func ([a-z_][a-z0-9_]*)\(", body)
+if sorted(declared) != sorted(names):
+    sys.exit(f"生成结果与注册表不一致（多={sorted(set(declared) - set(names))}，"
+             f"少={sorted(set(names) - set(declared))}）")
+
+if "--check" in sys.argv:
+    old = open(OUT, encoding="utf-8").read() if os.path.exists(OUT) else ""
+    if old != body:
+        print(f"{OUT} 与注册表漂移：重跑 python3 editor/lume-vscode/scripts/gen-builtins.py",
+              file=sys.stderr)
+        sys.exit(1)
+    print(f"builtins.lume 与注册表一致（{len(names)} 个内置，{len(auto)} 个自动条目）")
+    sys.exit(0)
+
+open(OUT, "w", encoding="utf-8").write(body)
+print(f"builtins.lume 已生成：{len(names)} 个内置函数"
+      f"（手写 {len(curated)} / 自动 {len(auto)}；{OUT}）")
+

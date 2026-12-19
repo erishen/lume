@@ -1,8 +1,9 @@
 // Lume 内置函数声明 —— 由 C 运行时提供，非 .lume 源码定义。
 // 本文件仅供编辑器“跳转到定义 / 大纲”参考（Ctrl+Click 内置函数跳到这里），
 // 不会被编译或 import。每个函数附行为说明与实现位置。
-// 生成来源：interp.c bridge_seed_builtins() 注册表（51 个）。
-// 生成脚本：editor/lume-vscode/scripts/gen-builtins.py（lume 加内置后重跑即可）。
+// 生成来源：interp.c bridge_seed_builtins() 注册表（140 个；51 个有手写说明，89 个是自动条目）。
+// 生成脚本：editor/lume-vscode/scripts/gen-builtins.py（lume 加内置后重跑即可，
+//          `--check` 只校验漂移，接在 `make check` 的 builtins-doc-gate 里）。
 
 // ── 模块 ──
 // 运行/导入另一份 .lume 文件（在 server 环境外使用）。
@@ -192,3 +193,276 @@ func render(vdom) {}  // 实现: lang/vdom.c
 
 // HTML 文本（自动 XSS 转义）。参数：text → string。实现：lang/vdom.c
 func html(text) {}  // 实现: lang/vdom.c
+
+// ── 其他内建（自动条目：签名取自 typecheck.c 的 arity，说明待补）──
+//
+// 这一组是机械生成的：能跳到定义、能看到参数个数与实现文件，但没有行为/边界/报错文案。
+// 要升级成精讲条目，就在本脚本的 SIG/DOC/IMPL 里补上并加进 GROUPS 再重跑；
+// docs/LUME.md 的内建表是写说明的现成底稿。
+
+// 参数 1..1。行为说明待补
+func annualized_return(a) {}  // 实现: lang/builtins_math.c
+
+// 参数 1..1。行为说明待补
+func annualized_volatility(a) {}  // 实现: lang/builtins_math.c
+
+// 参数 0..任意。行为说明待补
+func argv(...) {}  // 实现: lang/builtins.c
+
+// 参数 4..4。行为说明待补
+func atr(a, b, c, d) {}  // 实现: lang/builtins_math.c
+
+// 参数 1..1。行为说明待补
+func base64_decode(a) {}  // 实现: lang/builtins_crypt.c
+
+// 参数 1..1。行为说明待补
+func base64_encode(a) {}  // 实现: lang/builtins_crypt.c
+
+// 参数 2..2。行为说明待补
+func bit_or(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func bit_xor(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func bitand(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func bitor(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 3..3。行为说明待补
+func bollinger(a, b, c) {}  // 实现: lang/builtins_math.c
+
+// 参数 1..1。行为说明待补
+func calmar_ratio(a) {}  // 实现: lang/builtins_math.c
+
+// 参数 1..任意。行为说明待补
+func capitalize(a, ...) {}  // 实现: lang/builtins_str.c
+
+// 参数 2..2。行为说明待补
+func chisq_cdf(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func const_time_eq(a, b) {}  // 实现: lang/builtins_crypt.c
+
+// 参数 2..任意。行为说明待补
+func contains(a, b, ...) {}  // 实现: lang/builtins_str.c
+
+// 参数 2..2。行为说明待补
+func correlation(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func crypt_verify(a, b) {}  // 实现: lang/builtins_crypt.c
+
+// 参数 1..1。行为说明待补
+func cumulative_return(a) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func div(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func downside_deviation(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 0..0。行为说明待补
+func ed25519_keypair() {}  // 实现: lang/builtins_crypt.c
+
+// 参数 1..1。行为说明待补
+func ed25519_pubkey(a) {}  // 实现: lang/builtins_crypt.c
+
+// 参数 2..2。行为说明待补
+func ed25519_sign(a, b) {}  // 实现: lang/builtins_crypt.c
+
+// 参数 3..3。行为说明待补
+func ed25519_verify(a, b, c) {}  // 实现: lang/builtins_crypt.c
+
+// 参数 1..1。行为说明待补
+func erf(a) {}  // 实现: lang/builtins_math.c
+
+// 参数 1..1。行为说明待补
+func error(a) {}  // 实现: lang/builtins.c
+
+// 参数 2..2。行为说明待补
+func ewma(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func expected_shortfall(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func fmt_cents(a, b) {}  // 实现: lang/builtins_str.c
+
+// 参数 1..1。行为说明待补
+func gamma(a) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..6。行为说明待补
+func gbdt_fit(a, b, c, d, e, f) {}  // 实现: lang/builtins_math_gbdt.inc
+
+// 参数 2..2。行为说明待补
+func gbdt_predict(a, b) {}  // 实现: lang/builtins_math_gbdt.inc
+
+// 参数 1..1。行为说明待补
+func hex_decode(a) {}  // 实现: lang/builtins_crypt.c
+
+// 参数 2..2。行为说明待补
+func hmac_sha256(a, b) {}  // 实现: lang/builtins_crypt.c
+
+// 参数 1..任意。行为说明待补
+func http_delete(a, ...) {}  // 实现: lang/builtins.c
+
+// 参数 1..任意。行为说明待补
+func http_get(a, ...) {}  // 实现: lang/builtins.c
+
+// 参数 1..任意。行为说明待补
+func http_patch(a, ...) {}  // 实现: lang/builtins.c
+
+// 参数 1..任意。行为说明待补
+func http_post(a, ...) {}  // 实现: lang/builtins.c
+
+// 参数 1..任意。行为说明待补
+func http_put(a, ...) {}  // 实现: lang/builtins.c
+
+// 参数 3..3。行为说明待补
+func ibeta(a, b, c) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func igamma(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..任意。行为说明待补
+func join(a, b, ...) {}  // 实现: lang/builtins_str.c
+
+// 参数 4..4。行为说明待补
+func kdj(a, b, c, d) {}  // 实现: lang/builtins_math.c
+
+// 参数 1..1。行为说明待补
+func kelly_fraction(a) {}  // 实现: lang/builtins_math.c
+
+// 参数 1..1。行为说明待补
+func kurtosis(a) {}  // 实现: lang/builtins_math.c
+
+// 参数 1..1。行为说明待补
+func lgamma(a) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func linreg(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 1..任意。行为说明待补
+func lower(a, ...) {}  // 实现: lang/builtins_str.c
+
+// 参数 4..4。行为说明待补
+func macd(a, b, c, d) {}  // 实现: lang/builtins_math.c
+
+// 参数 1..1。行为说明待补
+func max_drawdown(a) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func mod(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func multipart(a, b) {}  // 实现: lang/builtins.c
+
+// 参数 1..1。行为说明待补
+func normcdf(a) {}  // 实现: lang/builtins_math.c
+
+// 参数 1..1。行为说明待补
+func num_str(a) {}  // 实现: lang/builtins.c
+
+// 参数 2..2。行为说明待补
+func obv(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func param_var(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 1..1。行为说明待补
+func pct_change(a) {}  // 实现: lang/builtins_math.c
+
+// 参数 0..任意。行为说明待补
+func read_stdin(...) {}  // 实现: lang/builtins.c
+
+// 参数 2..2；注册表复用 b_str_match（别名）。行为说明待补
+func regex(a, b) {}  // 实现: lang/builtins.c
+
+// 参数 2..任意。行为说明待补
+func rename(a, b, ...) {}  // 实现: lang/builtins.c
+
+// 参数 2..2。行为说明待补
+func rolling_max(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func rolling_mean(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func rolling_min(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func rolling_stddev(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func rsi(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2；host-only（lume-core 没有）。行为说明待补
+func rsi_cutler(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 1..1。行为说明待补
+func semivariance(a) {}  // 实现: lang/builtins_math.c
+
+// 参数 1..1。行为说明待补
+func sha256(a) {}  // 实现: lang/builtins_crypt.c
+
+// 参数 2..2。行为说明待补
+func sharpe_annualized(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func sharpe_ratio(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func shl(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func shr(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 1..1。行为说明待补
+func skew(a) {}  // 实现: lang/builtins_math.c
+
+// 参数 1..1。行为说明待补
+func sort(a) {}  // 实现: lang/builtins.c
+
+// 参数 2..2。行为说明待补
+func sortino_ratio(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..2。行为说明待补
+func spearman(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 2..任意。行为说明待补
+func split(a, b, ...) {}  // 实现: lang/builtins_str.c
+
+// 参数 2..2。行为说明待补
+func str_match(a, b) {}  // 实现: lang/builtins.c
+
+// 参数 2..任意。行为说明待补
+func substr(a, b, ...) {}  // 实现: lang/builtins_str.c
+
+// 参数 2..2。行为说明待补
+func tdist_cdf(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 1..任意。行为说明待补
+func trim(a, ...) {}  // 实现: lang/builtins_str.c
+
+// 参数 1..1。行为说明待补
+func typeof(a) {}  // 实现: lang/builtins.c
+
+// 参数 1..任意。行为说明待补
+func unlink(a, ...) {}  // 实现: lang/builtins.c
+
+// 参数 1..任意。行为说明待补
+func upper(a, ...) {}  // 实现: lang/builtins_str.c
+
+// 参数 1..1。行为说明待补
+func url_encode(a) {}  // 实现: lang/builtins_str.c
+
+// 参数 2..2。行为说明待补
+func value_at_risk(a, b) {}  // 实现: lang/builtins_math.c
+
+// 参数 0..0；host-only（lume-core 没有）。行为说明待补
+func vm_stats() {}  // 实现: lang/builtins.c
+
+// 参数 4..4。行为说明待补
+func williams_r(a, b, c, d) {}  // 实现: lang/builtins_math.c

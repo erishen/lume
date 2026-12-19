@@ -15,10 +15,20 @@ editor/lume-vscode/
 ├── extension.js                    # 激活定义跳转与大纲符号 Provider
 ├── lume-symbols.js                 # 静态符号扫描器（纯逻辑，可 node 单测）
 ├── builtins.lume                   # 内置函数声明（自动生成；跳转目标）
-├── scripts/gen-builtins.py         # 从 C 注册表重新生成 builtins.lume
+├── scripts/gen-builtins.py         # 从 C 注册表重新生成 builtins.lume（--check 校验漂移）
 ├── language-configuration.json     # // 与 /* */ 注释、{}()[] 配对
 ├── syntaxes/lume.tmLanguage.json   # TextMate 语法(高亮规则)
 └── dist/                           # 打包的 .vsix 产物（gitignore）
+```
+
+`builtins.lume` 是两层拼起来的:hub 里手写的「精讲」条目(签名 + 行为说明 + 实现文件),
+加上注册表里其余内建的自动条目(签名取 `typecheck.c` 的 arity,说明标「待补」)。
+自动条目保证**加内建不会被说明难产拖住**——旧的生成器要求每个内建都有手写说明,
+于是 51 个之后它直接拒绝运行,文件就一路落后到 140。现在:
+
+```bash
+python3 scripts/gen-builtins.py          # 重新生成
+python3 scripts/gen-builtins.py --check  # 只校验:与注册表不一致就 exit 1
 ```
 
 ## 打包 vsix

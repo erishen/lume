@@ -2,6 +2,19 @@
 
 All notable changes to the Lume VS Code extension are documented here.
 
+## [Unreleased]
+
+### Fixed
+
+- `builtins.lume` had drifted to 51 of the 140 builtins the host registers: the
+  generator required a hand-written description for every name and refused to
+  run otherwise, so adding a builtin silently left Ctrl+Click pointing at a
+  stale list. It now emits two tiers — curated entries keep their prose, the
+  rest get an auto entry (signature from `typecheck.c`'s arity table, impl file
+  located in `lang/*.c|*.inc`, `host-only` marked from the parity allow list) —
+  and `--check` fails when the file no longer matches the registry.
+  Wired into `make check` / `make check-sync` as `builtins-doc-gate`.
+
 ## [0.3.7] - 2026-09-27
 
 ### Added

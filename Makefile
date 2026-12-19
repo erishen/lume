@@ -379,7 +379,7 @@ else
     CHECK_LINT := lint
 endif
 
-check: all $(CHECK_LINT) crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) $(GC_KNOBS_GATE) progressive-map-gate typecheck-empty-list-arg-gate check-examples
+check: all $(CHECK_LINT) crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) $(GC_KNOBS_GATE) builtins-doc-gate progressive-map-gate typecheck-empty-list-arg-gate check-examples
 
 # The interpreter half of `check`, split out so a lane that cannot build the
 # whole gate (Linux CI builds with WERROR=1 in the test job and has no
@@ -420,6 +420,13 @@ header-byte-gate: all
 # GC env knobs: defaults, suffixes, request-boundary collection, unbounded 0.
 gc-knobs-gate: all
 	@sh tests/gc-knobs-gate.sh
+
+# The editor hint file is generated from the runtime registry (see
+# editor/lume-vscode/scripts/gen-builtins.py). --check fails when it drifts, so
+# adding a builtin without regenerating is caught here instead of by a human
+# noticing that Ctrl+Click is lying. Pure python: same assumption as check-sync.
+builtins-doc-gate:
+	@python3 editor/lume-vscode/scripts/gen-builtins.py --check
 
 # Windows lane regression for the host mirror of the 2026-11-09 diagnostic
 # fix: the five HTTP verbs must fail clearly, and the P17 SSE names must stay
@@ -896,7 +903,7 @@ asan: $(ASAN_TARGET) tests/smoke-bin-asan tests/tools-bin-asan tests/warmup-leak
 todo:
 	@grep -n '^ *- \[ \]' TODO.md || echo "TODO.md: nothing pending"
 
-.PHONY: all check dump dev dev-minimal invest invest-watch demo-sqlite demo-sqlite-watch query-demo query-demo-watch modules modules-watch modules-ui modules-ui-watch abac abac-watch react-ssr react-ssr-watch hub hub-watch run ui ui-items vsix image image-push test clean asan warmup-leakcheck sync-lang sync-lang-force check-sync check-parity check-version check-baseline treecheck deepcheck privacycheck privacy-audit pnpm-shim crypt-test lint check-examples typecheck-empty-list-arg-gate http-unavailable-gate gc-knobs-gate todo
+.PHONY: all check dump dev dev-minimal invest invest-watch demo-sqlite demo-sqlite-watch query-demo query-demo-watch modules modules-watch modules-ui modules-ui-watch abac abac-watch react-ssr react-ssr-watch hub hub-watch run ui ui-items vsix image image-push test clean asan warmup-leakcheck sync-lang sync-lang-force check-sync check-parity check-version check-baseline treecheck deepcheck privacycheck privacy-audit pnpm-shim crypt-test lint check-examples typecheck-empty-list-arg-gate http-unavailable-gate gc-knobs-gate builtins-doc-gate todo
 # lang/ is a pinned copy of the lume-core language tree (see lang/PIN).
 # Bump the pin with `make sync-lang`; watch for drift with `make check-sync`.
 # Files listed as host_owned in lang/PIN are never overwritten.
@@ -918,6 +925,7 @@ sync-lang-force:
 
 check-sync:
 	@python3 scripts/sync-lang.py check --strict
+	@python3 editor/lume-vscode/scripts/gen-builtins.py --check
 
 # The core and host builtin registries are deliberately different; the
 # difference is an explicit accept list. Fail when it changes unreviewed.
