@@ -183,6 +183,15 @@ CORE_ONLY_PREFIXES = ("backend", "codegen", "llvm_", "irbuf", "fuzz_",
 # TODO.md P14. See lume-core/TODO.md P14 and this repo's TODO.md P14 mirror.
 CORE_ONLY_NAMES = {"rt.c", "server.h", "sql_guard_internal.h",
                    "builtins_spawn.c",
+                   # vm_stats() (lume-core 0.17.0): the core implementation lives
+                   # in src/builtins_sys.c. The host has had the same builtin
+                   # since before the core did — host-owned lang/builtins.c
+                   # carries it, over the host's own lume.h fields
+                   # (gc_ceiling / gc_request_bytes) and lume_rss_bytes(). Two
+                   # compiled copies would be a link-time duplicate symbol and a
+                   # second thing to keep in sync, so the host keeps its own and
+                   # does not take core's TU.
+                   "builtins_sys.c",
                    # zlib builtins (lume-core v0.15.1): interpreter-only on
                    # core with the LUME_ZLIB switch (Windows lane filters the
                    # TU out). The host has no LUME_ZLIB build leg and no
