@@ -35,7 +35,7 @@ func string(value) {}  // 实现: lang/builtins.c
 // 值的可读序列化（调试用）。参数：value → string。实现：lang/builtins.c
 func stringify(value) {}  // 实现: lang/builtins.c
 
-// 数值 → 可往返的最短十进制串：整数走 %lld；浮点依次试 %.15g/16g/17g，取第一个能被 strtod 还原的，避免 0.1+0.2 露尾巴。
+// 数值 → 可往返的最短十进制串：整数走 %lld；浮点依次试 %.15g/16g/17g，取第一个能被 strtod 原样还原的。它不修浮点误差——num_str(0.1+0.2) 就是 0.30000000000000004（这是能还原的最短串），要好看自己 round。
 func num_str(n) {}  // 实现: lang/builtins.c
 
 // ── 字符串变换 ──
@@ -275,7 +275,7 @@ func typeof(value) {}  // 实现: lang/builtins.c
 // 立刻以该消息报错并中断当前调用（vm_set_error 语义，不是构造可返回的 error 值）。参数：message(string)。
 func error(message) {}  // 实现: lang/builtins.c
 
-// 脚本命令行参数列表（不含解释器自身参数）。参数：无 → list[string]。
+// 脚本参数列表：argv() 返回 ["x","y"] 对应 `lume app.lume x y`，不含 .lume 脚本路径与解释器参数；无参数时为空列表。
 func argv() {}  // 实现: lang/builtins_fs.c
 
 // 默认只读到第一个换行；read_stdin("all") 读到 EOF；上限 16MB，超出报错。参数：[mode] → string。
