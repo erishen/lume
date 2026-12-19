@@ -4,7 +4,17 @@ All notable changes to Lume are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and versions aim for
 [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [0.16.7] - 2026-12-19
+
+### Added
+
+- **`vm_stats()`**：0 参 → map，本进程的内存与 GC 状态（`pid` / `rss_bytes` /
+  `gc_pending_bytes` / `gc_threshold_bytes` / `gc_ceiling_bytes` /
+  `gc_request_bytes` / `gc_collections`）。`lang/` 已 pin 到 lume-core v0.17.0
+  （52f44a2），宿主与核心同形。RSS 走平台 API，读不到给 0；`gc_request_bytes`
+  恒为 0（请求边界强制回收机制尚未实现）。顺手把宿主 host-owned 的
+  `builtins_fs.c` strftime 跟上核心口径：4 KiB 仍放不下就返回空串，不再报
+  「output exceeds 64KiB」（MSVCRT 没有 POSIX 扩展 %s，旧代码把它误报成超长）。
 
 ### Changed (数值结果会变)
 

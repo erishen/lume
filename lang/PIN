@@ -10,7 +10,7 @@
 # The core-specific files (codegen*/backend*/llvm_codegen*/rt.c) are
 # not copied at all - lume has no native backend, agent-httpd owns it.
 core_dir: ../lume-core
-sha: e62b5cff77dab232e126ac66edb2eb92b43407a0
-version: v0.16.10-7-ge62b5cf
-synced_at: 2026-12-19 16:35:01
+sha: 52f44a28da1a3388aaa87457150142b44290788e
+version: v0.17.0
+synced_at: 2026-12-19 21:46:34
 host_owned: bridge_stub.c builtins.c builtins.h builtins_catalog.c builtins_fs.c builtins_http.c builtins_internal.h builtins_math.c builtins_sql.c interp.c loader.c lume.h main.c typecheck.c typecheck_expr.c typecheck_stmt.c value.c vdom.c

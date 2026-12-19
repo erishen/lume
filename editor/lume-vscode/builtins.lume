@@ -288,7 +288,7 @@ func argv() {}  // 实现: lang/builtins_fs.c
 func read_stdin(mode) {}  // 实现: lang/builtins_fs.c
 
 // VM 自身指标 map：rss_bytes / gc_pending_bytes / gc_threshold_bytes / gc_ceiling_bytes / gc_request_bytes / gc_collections / pid。host-only（lume-core 没有）。
-func vm_stats() {}  // 实现: lang/builtins.c
+func vm_stats() {}  // 实现: lang/builtins_sys.c
 
 // ── 文件与列表 ──
 // 删除单个普通文件 → bool（不存在或是目录返回 false）；受写侧护栏约束（--no-fs / LUME_NO_FS=1 关闭全部文件访问，LUME_FS_ROOT 限目录）。参数：path。

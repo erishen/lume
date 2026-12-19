@@ -41,6 +41,7 @@ Value b_hmac_sha256(VM *vm, int argc, Value *args);
 Value b_hex_decode(VM *vm, int argc, Value *args);
 /* num_str(x) — full-precision round-trip number formatting (2026-12-03). */
 Value b_num_str(VM *vm, int argc, Value *args);
+Value b_vm_stats(VM *vm, int argc, Value *args);   /* 2026-12-19 */
 /* Base64 (builtins_crypt.c; RFC 4648, 2026-10-16, PayPal OAuth2 Basic). */
 Value b_base64_encode(VM *vm, int argc, Value *args);
 Value b_base64_decode(VM *vm, int argc, Value *args);
