@@ -303,7 +303,7 @@ DOC.update({
     "str_match": "POSIX ERE 全量扫描：返回 [{text, index, groups[]}]（最多 9 个捕获组），零宽匹配即停；pattern 非法报错。参数：pattern, text → list。",
     "regex": "str_match 的别名（注册表复用同一实现），语义完全一致；新代码建议用 str_match。",
     "fmt_cents": "整数「分」→ 定点金额串：decimals 必须在 0..6，按位插小数点并补零，不四舍五入。参数：cents(int), decimals(int) → string。",
-    "num_str": "数值 → 可往返的最短十进制串：整数走 %lld；浮点依次试 %.15g/16g/17g，取第一个能被 strtod 还原的，避免 0.1+0.2 露尾巴。",
+    "num_str": "数值 → 可往返的最短十进制串：整数走 %lld；浮点依次试 %.15g/16g/17g，取第一个能被 strtod 原样还原的。注意它**不修浮点误差**——num_str(0.1+0.2) 就是 0.30000000000000004（因为这是能还原的最短串），要好看自己 round。",
 
     # 哈希 / 编码 / 签名（lang/builtins_crypto.c）
     "sha256": "SHA-256 摘要 → 64 位小写 hex。参数：s(string) → string。",
@@ -321,7 +321,7 @@ DOC.update({
     # 类型 / 错误 / 进程 / 文件 / 列表（builtins.c + builtins_fs.c）
     "typeof": "取值类型名：null / bool / int / float / string / map / list / function / native / env / object。参数：value → string。",
     "error": "立刻以该消息报错并中断当前调用（vm_set_error 语义，不是构造可返回的 error 值）。参数：message(string)。",
-    "argv": "脚本命令行参数列表（不含解释器自身参数）。参数：无 → list[string]。",
+    "argv": "脚本参数列表：argv() → ["x","y"] 对应 `lume app.lume x y`，不含 .lume 脚本路径与解释器参数。参数：无 → list[string]。",
     "read_stdin": "默认只读到第一个换行；read_stdin(\"all\") 读到 EOF；上限 16MB，超出报错。参数：[mode] → string。",
     "vm_stats": "VM 自身指标 map：rss_bytes / gc_pending_bytes / gc_threshold_bytes / gc_ceiling_bytes / gc_request_bytes / gc_collections / pid。host-only（lume-core 没有）。",
     "unlink": "删除单个普通文件 → bool（不存在或是目录返回 false）；受写侧护栏约束（--no-fs / LUME_NO_FS=1 关闭全部文件访问，LUME_FS_ROOT 限目录）。参数：path。",
