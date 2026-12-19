@@ -26,8 +26,10 @@ All notable changes to Lume are documented here. The format follows
 
 ### Added
 
-- **`tests/builtin-format.lume`**（并入 `make builtin-numeric-gate`）：4 条断言钉住
-  200 字节模板完整返回、空模板返回空串、`%s` epoch 往返、`%Y` 4 位。
+- **`tests/builtin-format.lume`**（并入 `make builtin-numeric-gate`）：10 条断言——
+  200 字节模板完整返回、空模板返回空串、`%s` epoch 往返、`%Y` 4 位；以及字符串的
+  字节语义（`len("中文")` = 6、`substr` 按字节切到半个汉字得到 1 字节片段、
+  `upper` 只动 ASCII、`split` 保留空段、`replace` 空模式 no-op）。
 - **`tests/builtin-numeric.lume`** + `make builtin-numeric-gate`**（已挂进 `make check`
   与 `make test`）：38 条数值断言，钉住分布函数（`normcdf`/`erf`/`gamma`/`lgamma`/
   `igamma`/`ibeta`/`tdist_cdf`/`chisq_cdf` 到 1e-12）、`skew`/`kurtosis` 口径、

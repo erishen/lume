@@ -186,6 +186,16 @@ import 同名、import 与用户声明（`let`/`func`）同名。注意：遮蔽
   "secret key must be 64 hex chars" 才发现。`sk` 是 64 hex 的私钥种子，`pk` 可由
   `ed25519_pubkey(sk)` 重新导出。
 
+### 字符串是字节序列，`len` / `substr` 都按字节
+没有"字符"概念：`len("中文")` 是 **6**（不是 2），`substr(s, start, len)` 的 start/len
+都是**字节偏移**。按字符数分页/截断（CJK 标题、名称列表）时直接拿 `len` 算窗口，就会
+切到半个汉字，拿到 1 字节的非法 UTF-8 片段——它既不等于那个字，也不等于空串，塞进
+JSON/HTML 就是乱码或坏响应。要么自己按 UTF-8 前缀字节（`<0x80` / `110xxxxx` /
+`1110xxxx` / `11110xxx`）找字符边界，要么别在 DSL 里按字符切。
+配套三条同族口径：`upper`/`lower` 只动 ASCII（`é` 原样）；`split` 保留空段
+（`"a,b,,c"` → 4 段）；`replace(s, "", x)` 是 no-op，`contains(s, "")` 恒 true。
+`tests/builtin-format.lume` 把这 6 条都钉住了。
+
 ### `strftime` 用本地时区，且曾把长模板静默变空
 `strftime(fmt, ts)` 走的是 **localtime**，不是 UTC：`1700000000` 在 CST 开发机上是
 `2023-11-15`，在默认 UTC 的容器里是 `2023-11-14`——同一份报表两边差一天。需要固定

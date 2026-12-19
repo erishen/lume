@@ -65,7 +65,7 @@ func split(s, sep) {}  // 实现: lang/builtins_str.c
 // 逐元素拼接：元素是字符串就原样，其他走 str 化；结果超 16MB 报错。参数：list, sep(string) → string。
 func join(list, sep) {}  // 实现: lang/builtins_str.c
 
-// start 为负从尾部倒数，越界夹到 [0,len]；第三参 len 截断（负按 0，超尾自动截）。参数：s, start[, len] → string。
+// **按字节**切片：start/len 都是字节偏移，负 start 从尾部倒数、越界夹到 [0,len]，len 负按 0、超尾自动截。注意 UTF-8：substr(中文, 0, 1) 会切出半个汉字，得到 1 字节的非法 UTF-8 片段（既不等于「中」，也不等于空串），所以对 CJK 做分页/截断前先自己算好字节边界；目前没有按字符计的内建。参数：s, start[, len] → string。
 func substr(s, start, len) {}  // 实现: lang/builtins_str.c
 
 // RFC 3986 百分号编码（大写 %XX）：保留 A-Za-z0-9 与 - . _ ~，再加 URL 定界符 / : ? # @ ! $ & ' ( ) * + , ; =；空格、中文、% 等按 UTF-8 字节转义。
@@ -79,7 +79,7 @@ func url_encode(s) {}  // 实现: lang/builtins_str.c
 func crypt_sha512(password) {}  // 实现: lang/builtins_crypt.c
 
 // ── 集合操作 ──
-// 长度（列表/映射/字符串）。参数：value → number。实现：lang/builtins.c
+// 长度：列表/映射取元素个数，**字符串取字节数**（len(中文) = 6，不是 2——Lume 的字符串是字节序列，没有单独的字符长度）。参数：value → number。实现：lang/builtins.c
 func len(value) {}  // 实现: lang/builtins.c
 
 // 映射的键列表。参数：map → list[string]。实现：lang/builtins.c

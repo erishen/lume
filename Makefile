@@ -434,7 +434,7 @@ gc-knobs-gate: all
 # 少算一条、退出码仍是 0，所以这里必须比 N，不能只看 rc——skew 少了 sqrt(n)、
 # kurtosis 漏 (n-1)^2 的那两个 bug 就是这么静默活下来的。
 BUILTIN_NUMERIC_OK ?= 38
-BUILTIN_FORMAT_OK ?= 4
+BUILTIN_FORMAT_OK ?= 10
 builtin-numeric-gate: all
 	@out=$$(./bin/lume tests/builtin-numeric.lume 2>&1); \
 	printf '%s\n' "$$out" | grep -Fq "numeric ok $(BUILTIN_NUMERIC_OK)" \
