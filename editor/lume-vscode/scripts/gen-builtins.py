@@ -23,6 +23,13 @@ import re
 import sys
 import os
 
+# Windows 的 python3 默认按 ANSI 代码页写 stdout（MSYS2 UCRT64 的 3.14 是 cp1252），
+# 脚本打印中文状态就会抛 UnicodeEncodeError，把一次「文件已一致」的检查变成红叉。
+# 统一按 UTF-8 输出，终端显示不了的字符降级成 '?'：日志编码不该决定检查成败。
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = os.path.dirname(os.path.abspath(__file__)) + "/../../.."
 OUT = os.path.join(ROOT, "editor/lume-vscode/builtins.lume")
 
