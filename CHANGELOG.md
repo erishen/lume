@@ -29,6 +29,13 @@ All notable changes to Lume are documented here. The format follows
   （默认 `2 × WORKERS`，硬顶 64）/ `POOL_BURST_IDLE_SECONDS` / `WORKER_MAX_REQUESTS` 与两个
   GC 旋钮的默认值、`0` 的语义，并写明内存最坏情况要按 `WORKERS_MAX × 堆` 估；内建函数表补
   `vm_stats()` 一行的字段与用法（按 `pid` 看、别 `sum`、非 Linux `rss_bytes` 为 0）。
+- `editor/lume-vscode/builtins.lume` 的 89 个「自动条目」全部升级成精讲条目（140/140）：
+  每个内建都写清参数语义、返回形态（等长输出 + 前置 NaN、`n-1` 长度）与单位约定
+  （`pct_change` / `max_drawdown` / `calmar_ratio` 用百分数，`cumulative_return` 用小数），
+  并钉住几处最容易误用的实现事实——`read_stdin()` 默认只读一行（`"all"` 才读完）、
+  `annualized_return()` 名字带 annualized 但只做按步长几何折算、`http_*` 在默认构建里是
+  `native_http_unavailable` 桩、`multipart()` 每项字段是 `{name,filename,type,body}`。
+  自动条目通道保留，只服务将来新增的内建（漏写说明时仍会标「行为说明待补」）。
 - `editor/lume-vscode/builtins.lume` 与注册表重新对齐（51 → 140 个内建）：生成器改成两层
   ——手写说明的「精讲」条目 + 其余名字的自动条目（签名取 `typecheck.c` 的 arity 表、
   实现位置从 `lang/*.c|*.inc` 里找、`host-only` 按 `tests/builtin-parity.allow` 标注），

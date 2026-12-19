@@ -56,9 +56,24 @@ for _f in sorted(glob.glob(os.path.join(ROOT, "lang", "*.c")) +
             _impl_of_bfunc[_bf] = os.path.relpath(_f, ROOT)
 
 
+# 真实实现优先：b_xxx 常只是 builtins.c 里的 vm_native 包装，真正的 native_xxx 在
+# builtins_fs/hof/sql/catalog.c；跳转要落到有函数体的那个文件（24 个入口踩这个坑）。
+_impl_of_native = {}
+for _f in sorted(glob.glob(os.path.join(ROOT, "lang", "*.c")) +
+                 glob.glob(os.path.join(ROOT, "lang", "*.inc"))):
+    _t = open(_f, encoding="utf-8").read()
+    for _n in names:
+        if _n in _impl_of_native:
+            continue
+        if re.search(r"\b(?:static\s+)?(?:Value|void)\s+native_%s\s*\(" % re.escape(_n), _t):
+            _impl_of_native[_n] = os.path.relpath(_f, ROOT)
+
+
 def _impl(name, bfunc):
     if name in IMPL:
         return IMPL[name]
+    if name in _impl_of_native:
+        return _impl_of_native[name]
     return _impl_of_bfunc.get(bfunc, "lang/（未定位）")
 
 
@@ -244,6 +259,213 @@ GROUPS = [
     ("DOM / 渲染", ["el", "render", "html"]),
 ]
 
+# ---- 第二批：89 个自动条目升级为精讲条目（2026-12-19）----
+# 说明一律锚定实现：lang/builtins_str.c / builtins.c（字符串与正则）、builtins_crypto.c（哈希/编码/签名）、
+# builtins_fs.c（argv/read_stdin/unlink/rename）、builtins.c（typeof/error/multipart/http 桩）、
+# builtins_math.c（分布/指标/绩效/统计）、builtins_math_gbdt.inc（GBDT）。
+# 单位按实现写：收益类用百分数（pct_change / max_drawdown / calmar），比率类（sharpe / sortino）无量纲。
+reg_map = dict(REG)
+
+SIG.update({
+    "upper": "upper(s)", "lower": "lower(s)", "capitalize": "capitalize(s)",
+    "trim": "trim(s)", "contains": "contains(s, sub)", "split": "split(s, sep)",
+    "join": "join(list, sep)", "substr": "substr(s, start, len)",
+    "url_encode": "url_encode(s)", "str_match": "str_match(pattern, text)",
+    "regex": "regex(pattern, text)", "fmt_cents": "fmt_cents(cents, decimals)",
+    "num_str": "num_str(n)",
+    "sha256": "sha256(s)", "hmac_sha256": "hmac_sha256(key, message)",
+    "hex_decode": "hex_decode(hex)", "base64_encode": "base64_encode(s)",
+    "base64_decode": "base64_decode(s)", "ed25519_pubkey": "ed25519_pubkey(secret_hex)",
+    "ed25519_sign": "ed25519_sign(message, secret_hex)",
+    "ed25519_verify": "ed25519_verify(message, sig_hex, pub_hex)",
+    "ed25519_keypair": "ed25519_keypair()", "crypt_verify": "crypt_verify(hash, password)",
+    "const_time_eq": "const_time_eq(a, b)",
+    "typeof": "typeof(value)", "error": "error(message)", "argv": "argv()",
+    "read_stdin": "read_stdin(mode)", "vm_stats": "vm_stats()",
+    "unlink": "unlink(path)", "rename": "rename(old, new)", "sort": "sort(list)",
+    "multipart": "multipart(body, content_type)",
+    "http_get": "http_get(url)", "http_post": "http_post(url)", "http_put": "http_put(url)",
+    "http_patch": "http_patch(url)", "http_delete": "http_delete(url)",
+    "normcdf": "normcdf(x)", "erf": "erf(x)", "gamma": "gamma(x)", "lgamma": "lgamma(x)",
+    "igamma": "igamma(a, x)", "ibeta": "ibeta(a, b, x)",
+    "tdist_cdf": "tdist_cdf(t, df)", "chisq_cdf": "chisq_cdf(x, df)",
+    "rolling_max": "rolling_max(list, window)", "rolling_min": "rolling_min(list, window)",
+    "rolling_mean": "rolling_mean(list, window)",
+    "rolling_stddev": "rolling_stddev(list, window)", "ewma": "ewma(list, alpha)",
+    "pct_change": "pct_change(prices)",
+    "kdj": "kdj(high, low, close, period)", "williams_r": "williams_r(high, low, close, period)",
+    "atr": "atr(high, low, close, period)", "obv": "obv(close, volume)",
+    "rsi": "rsi(prices, window)", "rsi_cutler": "rsi_cutler(prices, window)",
+    "macd": "macd(prices, fast, slow, signal)",
+    "bollinger": "bollinger(prices, window, k)",
+    "max_drawdown": "max_drawdown(prices)", "sharpe_ratio": "sharpe_ratio(returns, rf)",
+    "sortino_ratio": "sortino_ratio(returns, rf)",
+    "sharpe_annualized": "sharpe_annualized(returns, rf)",
+    "annualized_return": "annualized_return(prices)",
+    "annualized_volatility": "annualized_volatility(returns)",
+    "cumulative_return": "cumulative_return(prices)",
+    "semivariance": "semivariance(returns)",
+    "downside_deviation": "downside_deviation(returns, threshold)",
+    "value_at_risk": "value_at_risk(returns, level)",
+    "expected_shortfall": "expected_shortfall(returns, level)",
+    "param_var": "param_var(returns, level)", "calmar_ratio": "calmar_ratio(prices)",
+    "kelly_fraction": "kelly_fraction(returns)", "correlation": "correlation(a, b)",
+    "linreg": "linreg(x, y)", "spearman": "spearman(a, b)",
+    "skew": "skew(x)", "kurtosis": "kurtosis(x)",
+    "gbdt_fit": "gbdt_fit(X, y, rounds, depth, lr, min_leaf)",
+    "gbdt_predict": "gbdt_predict(model, X)",
+    "bitor": "bitor(a, b)", "bitand": "bitand(a, b)", "bit_or": "bit_or(a, b)",
+    "bit_xor": "bit_xor(a, b)", "shl": "shl(a, n)", "shr": "shr(a, n)",
+    "div": "div(a, b)", "mod": "mod(a, b)",
+})
+
+DOC.update({
+    # 字符串（lang/builtins_str.c；全 ASCII 语义，非 Unicode 大小写/长度）
+    "upper": "ASCII 大写：只把 a-z 抬成 A-Z，其余字节（含非 ASCII）原样，长度不变。参数：s(string) → string。",
+    "lower": "ASCII 小写：只把 A-Z 降成 a-z，其余原样。参数：s(string) → string。",
+    "capitalize": "只把首字节的 a-z 抬成 A-Z，其余不转小写；空串返回空串。参数：s(string) → string。",
+    "trim": "去掉首尾 ASCII 空白（空格、\\t、\\n、\\r、\\f、\\v），中间的空白保留。参数：s(string) → string。",
+    "contains": "按字节判断子串，不走正则；空子串恒为 true。参数：s, sub(string) → bool。",
+    "split": "按 sep 切分，保留空段、不限段数；sep 为空串时整串作为单元素返回。参数：s, sep(string) → list[string]。",
+    "join": "逐元素拼接：元素是字符串就原样，其他走 str 化；结果超 16MB 报错。参数：list, sep(string) → string。",
+    "substr": "start 为负从尾部倒数，越界夹到 [0,len]；第三参 len 截断（负按 0，超尾自动截）。参数：s, start[, len] → string。",
+    "url_encode": "RFC 3986 百分号编码（大写 %XX）：保留 A-Za-z0-9 与 - . _ ~，再加 URL 定界符 / : ? # @ ! $ & ' ( ) * + , ; =；空格、中文、% 等按 UTF-8 字节转义。",
+    "str_match": "POSIX ERE 全量扫描：返回 [{text, index, groups[]}]（最多 9 个捕获组），零宽匹配即停；pattern 非法报错。参数：pattern, text → list。",
+    "regex": "str_match 的别名（注册表复用同一实现），语义完全一致；新代码建议用 str_match。",
+    "fmt_cents": "整数「分」→ 定点金额串：decimals 必须在 0..6，按位插小数点并补零，不四舍五入。参数：cents(int), decimals(int) → string。",
+    "num_str": "数值 → 可往返的最短十进制串：整数走 %lld；浮点依次试 %.15g/16g/17g，取第一个能被 strtod 还原的，避免 0.1+0.2 露尾巴。",
+
+    # 哈希 / 编码 / 签名（lang/builtins_crypto.c）
+    "sha256": "SHA-256 摘要 → 64 位小写 hex。参数：s(string) → string。",
+    "hmac_sha256": "HMAC-SHA256 → 64 位小写 hex。参数：key, message(string) → string。",
+    "hex_decode": "hex → 原始字节串（可含 NUL）；长度必须为偶数，非 hex 字符报错。参数：hex(string) → string。",
+    "base64_encode": "标准 Base64 编码（带 = 填充）。参数：s(string) → string。",
+    "base64_decode": "标准 Base64 → 字节串；长度须为 4 的倍数，填充位置或字符非法都报错。参数：s(string) → string。",
+    "ed25519_pubkey": "由 64 hex 的 Ed25519 私钥导出公钥（32 字节 → 64 hex）。参数：secret_hex → string。",
+    "ed25519_sign": "Ed25519 确定性签名 → 128 hex。参数：message, secret_hex → string。",
+    "ed25519_verify": "验签 → bool；签名/公钥格式不对或验不过都返回 false。参数：message, sig_hex, pub_hex。",
+    "ed25519_keypair": "生成 {secret, public} 两个 hex 字段；没有安全随机源时报错（不会退回弱随机）。参数：无。",
+    "crypt_verify": "crypt(3) 校验 hash 与明文 → bool；bcrypt $2* 只有 host 侧支持，缺支持时报错。参数：hash, password。",
+    "const_time_eq": "常量时间比较两个字符串（长度不同也不提前返回，防时序侧信道）→ bool。参数：a, b。",
+
+    # 类型 / 错误 / 进程 / 文件 / 列表（builtins.c + builtins_fs.c）
+    "typeof": "取值类型名：null / bool / int / float / string / map / list / function / native / env / object。参数：value → string。",
+    "error": "立刻以该消息报错并中断当前调用（vm_set_error 语义，不是构造可返回的 error 值）。参数：message(string)。",
+    "argv": "脚本命令行参数列表（不含解释器自身参数）。参数：无 → list[string]。",
+    "read_stdin": "默认只读到第一个换行；read_stdin(\"all\") 读到 EOF；上限 16MB，超出报错。参数：[mode] → string。",
+    "vm_stats": "VM 自身指标 map：rss_bytes / gc_pending_bytes / gc_threshold_bytes / gc_ceiling_bytes / gc_request_bytes / gc_collections / pid。host-only（lume-core 没有）。",
+    "unlink": "删除单个普通文件 → bool（不存在或是目录返回 false）；受写侧护栏约束（--no-fs / LUME_NO_FS=1 关闭全部文件访问，LUME_FS_ROOT 限目录）。参数：path。",
+    "rename": "重命名/移动文件 → bool；不覆盖已存在的目标；两端都过写侧护栏（同 unlink）。参数：old, new。",
+    "sort": "原地排序并返回同一个 list：全数值（int/float 可混排）升序或全字符串字典序；混合类型报错。参数：list → list。",
+
+    # 表单与 HTTP 客户端
+    "multipart": "解析 multipart/form-data：body + content_type → list，每项 {name, filename, type, body}；boundary 缺失或格式错报 parse failed。",
+    "http_get": "HTTP 客户端内建。本仓默认构建没有 LUME_HAS_HTTP，调用直接报 http_* unavailable（tests/http-unavailable-gate.sh 守着）；要真发请求得用 host 侧能力或编译期打开。",
+    "http_post": "同 http_get：默认构建是 native_http_unavailable 桩，直接报错，不是可用 HTTP。",
+    "http_put": "同 http_get：默认构建是 native_http_unavailable 桩，直接报错，不是可用 HTTP。",
+    "http_patch": "同 http_get：默认构建是 native_http_unavailable 桩，直接报错，不是可用 HTTP。",
+    "http_delete": "同 http_get：默认构建是 native_http_unavailable 桩，直接报错，不是可用 HTTP。",
+
+    # 概率分布（lang/builtins_math.c，单值进单值出）
+    "normcdf": "标准正态累积分布 Φ(x)。参数：x → float。",
+    "erf": "误差函数 erf(x)。参数：x → float。",
+    "gamma": "Γ(x)（tgamma），x 必须 > 0，否则报错。参数：x → float。",
+    "lgamma": "ln Γ(x)，x 必须 > 0，否则报错。参数：x → float。",
+    "igamma": "正则化下不完全 Gamma P(a,x)，要求 a>0、x>=0。参数：a, x → float。",
+    "ibeta": "正则化不完全 Beta I_x(a,b)，要求 a>0、b>0、0<=x<=1。参数：a, b, x → float。",
+    "tdist_cdf": "Student t 分布累积分布，df>0。参数：t, df → float。",
+    "chisq_cdf": "卡方分布累积分布，df>0。参数：x, df → float。",
+
+    # 序列指标：输出与输入等长，不足窗口的前缀填 NaN（与 pandas 对齐，便于直接画图）
+    "rolling_max": "滚动窗口最大值：输出与输入等长，前 window-1 个为 NaN，window>=1。参数：list, window → list。",
+    "rolling_min": "滚动窗口最小值：等长输出，前置 NaN，window>=1。参数：list, window → list。",
+    "rolling_mean": "滚动窗口算术均值：等长输出，前置 NaN，window>=1。参数：list, window → list。",
+    "rolling_stddev": "滚动窗口样本标准差（分母 window-1）：等长输出，前置 NaN。参数：list, window → list。",
+    "ewma": "指数加权移动平均：以首个值为种子，e = alpha*x + (1-alpha)*e 递推，等长输出、无前置 NaN，alpha∈(0,1]。参数：list, alpha → list。",
+    "pct_change": "逐期百分比变化 ×100（前值为 0 得 NaN），长度 n-1、不是等长。参数：prices → list。",
+    "kdj": "KDJ：返回 {rsv, k, d, j} 四条等长序列（前置 NaN），要求三输入等长、period>=2。参数：high, low, close, period → map。",
+    "williams_r": "威廉 %R（-100..0）：等长输出、前置 NaN，三输入等长、period>=2。参数：high, low, close, period → list。",
+    "atr": "平均真实波幅（Wilder 平滑）：等长输出、前置 NaN，period>=1。参数：high, low, close, period → list。",
+    "obv": "能量潮：收涨加量、收跌减量、平盘不动，等长输出，要求两输入等长且 n>=2。参数：close, volume → list。",
+    "rsi": "Wilder RSI（0..100）：等长输出，前 window 个为 NaN，window∈[1, len-1]。参数：prices, window → list。",
+    "rsi_cutler": "Cutler 版 RSI：用简单均值代替 Wilder 平滑，输出与长度约束同 rsi。参数：prices, window → list。",
+    "macd": "MACD：返回 {macd, signal, hist} 三条等长 EMA 序列（前置 NaN），各周期 >=1。参数：prices, fast, slow, signal → map。",
+    "bollinger": "布林带：返回 {mid, upper, lower}，中轨为 window 均值、上下轨为 ±k 倍样本标准差，window∈[2, len]。参数：prices, window, k → map。",
+
+    # 绩效指标：注意单位——收益率与回撤都是百分数，sharpe/sortino 无量纲
+    "max_drawdown": "最大回撤，百分数正数（12.3 表示 12.3%），n>=2。参数：prices → float。",
+    "sharpe_ratio": "(均值-rf)/样本标准差，不年化；sd=0 返回 NaN。收益与 rf 同单位（百分数）。参数：returns, rf → float。",
+    "sortino_ratio": "(均值-rf)/下行标准差（以 rf 为门槛、分母 n），不年化；分母为 0 返回 NaN。参数：returns, rf → float。",
+    "sharpe_annualized": "sharpe_ratio × sqrt(252)，即日频年化版。参数：returns, rf → float。",
+    "annualized_return": "按步长的几何收益 (P_last/P_first)^(1/(n-1)) - 1；名字里的 annualized 是历史叫法，不乘 252——日线数据下它等于日均几何收益，别看错。",
+    "annualized_volatility": "样本标准差 × sqrt(252)（M55_ANNUAL_SCALE=15.8745…）。参数：returns → float。",
+    "cumulative_return": "区间累计收益 P_last/P_first - 1，小数形式（不是百分数）。参数：prices → float。",
+    "semivariance": "半方差：以均值为中心的负偏差平方均值（分母 n）。参数：returns → float。",
+    "downside_deviation": "下行标准差：低于 threshold 的偏差平方均值开根（分母 n）。参数：returns, threshold → float。",
+    "value_at_risk": "历史法 VaR：取 level 分位再取负，正数表示亏损幅度。参数：returns, level（0<level<1）→ float。",
+    "expected_shortfall": "历史法 ES（CVaR）：≤ level 分位那部分均值的相反数；尾部为空时报错。参数：returns, level → float。",
+    "param_var": "正态法 VaR：-(μ + z(level)·σ)，σ 为样本标准差、z 由 norminv 给。参数：returns(int/float 列表), level → float。",
+    "calmar_ratio": "日均百分比收益 / 最大回撤百分数（分子分母都是百分数），回撤为 0 返回 NaN。参数：prices → float。",
+    "kelly_fraction": "Kelly 比例 = 均值/样本方差；方差 <=0 返回 NaN。参数：returns → float。",
+
+    # 统计
+    "correlation": "Pearson 相关系数，等长 n>=2，任一序列恒定时报错。参数：a, b → float。",
+    "linreg": "最小二乘线性回归 → {slope, intercept, r2}；x 恒定时报错（y 恒定时 r2 记为 1 或 NaN）。参数：x, y → map。",
+    "spearman": "Spearman 秩相关（并列取平均秩），等长 n>=2。参数：a, b → float。",
+    "skew": "样本偏度（Fisher-Pearson 调整式，正态≈0），n>=3，恒定时报错。参数：x → float。",
+    "kurtosis": "超额峰度（正态≈0，样本无偏式），n>=4，恒定时报错。参数：x → float。",
+
+    # 机器学习（lang/builtins_math_gbdt.inc，纯解释器路径，无原生后端）
+    "gbdt_fit": "平方损失梯度提升回归树，训练出模型 map {base, lr, trees}，模型内部全是 GC 管的 list；参数 2..6（X, y 必填，rounds/depth/lr/min_leaf 可选）。",
+    "gbdt_predict": "用 gbdt_fit 的模型给 X 打分 → float list（长度 = X 行数）。参数：model, X → list。",
+
+    # 位运算 / 整除（参数必须是 int）
+    "bitor": "按位或，要求 int 参数。参数：a, b(int) → int。",
+    "bitand": "按位与，要求 int 参数。参数：a, b(int) → int。",
+    "bit_or": "按位或（独立实现，与 bitor 等价），要求 int 参数。参数：a, b(int) → int。",
+    "bit_xor": "按位异或，要求 int 参数。参数：a, b(int) → int。",
+    "shl": "左移，要求 int 参数。参数：a, n(int) → int。",
+    "shr": "算术右移，要求 int 参数。参数：a, n(int) → int。",
+    "div": "整数除法（截断），要求 int 参数。参数：a, b(int) → int。",
+    "mod": "整数取余，要求 int 参数。参数：a, b(int) → int。",
+})
+
+
+def _group(title):
+    for t, g in GROUPS:
+        if t == title:
+            return g
+    g = []
+    GROUPS.append((title, g))
+    return g
+
+
+_group("输出与类型转换").append("num_str")
+_group("字符串变换").extend(["upper", "lower", "capitalize", "trim", "contains",
+                             "split", "join", "substr", "url_encode"])
+_group("正则与格式化").extend(["str_match", "regex", "fmt_cents"])
+_group("哈希 / 编码 / 签名").extend(["sha256", "hmac_sha256", "hex_decode",
+                                    "base64_encode", "base64_decode",
+                                    "ed25519_pubkey", "ed25519_sign", "ed25519_verify",
+                                    "ed25519_keypair", "crypt_verify", "const_time_eq"])
+_group("类型 / 错误 / 进程").extend(["typeof", "error", "argv", "read_stdin", "vm_stats"])
+_group("文件与列表").extend(["unlink", "rename", "sort"])
+_group("表单与 HTTP 客户端").extend(["multipart", "http_get", "http_post", "http_put",
+                                     "http_patch", "http_delete"])
+_group("概率分布").extend(["normcdf", "erf", "gamma", "lgamma", "igamma", "ibeta",
+                           "tdist_cdf", "chisq_cdf"])
+_group("技术指标（输出等长，前置 NaN）").extend([
+    "rolling_max", "rolling_min", "rolling_mean", "rolling_stddev", "ewma", "pct_change",
+    "kdj", "williams_r", "atr", "obv", "rsi", "rsi_cutler", "macd", "bollinger"])
+_group("组合绩效（收益/回撤为百分数）").extend([
+    "max_drawdown", "sharpe_ratio", "sortino_ratio", "sharpe_annualized",
+    "annualized_return", "annualized_volatility", "cumulative_return", "semivariance",
+    "downside_deviation", "value_at_risk", "expected_shortfall", "param_var",
+    "calmar_ratio", "kelly_fraction"])
+_group("统计").extend(["correlation", "linreg", "spearman", "skew", "kurtosis"])
+_group("机器学习（GBDT）").extend(["gbdt_fit", "gbdt_predict"])
+_group("位运算").extend(["bitor", "bitand", "bit_or", "bit_xor", "shl", "shr", "div", "mod"])
+
 curated = set(DOC)
 stale = sorted(n for n in DOC if n not in names)
 if stale:
@@ -276,7 +498,7 @@ for title, group in GROUPS:
         else:
             body = doc
         lines.append(f"// {body}")
-        lines.append(f"func {SIG[n]} {{}}  // 实现: {IMPL[n]}")
+        lines.append(f"func {SIG[n]} {{}}  // 实现: {_impl(n, reg_map[n])}")
         lines.append("")
 
 if auto:

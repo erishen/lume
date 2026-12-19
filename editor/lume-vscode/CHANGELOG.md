@@ -4,6 +4,18 @@ All notable changes to the Lume VS Code extension are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- Every builtin is now a curated entry (140/140): the 89 auto entries gained
+  descriptions that state argument meaning, return shape (same length with
+  leading `NaN`, or `n-1` for `pct_change`), units (`pct_change` /
+  `max_drawdown` / `calmar_ratio` are percent, `cumulative_return` is a
+  fraction) and hard edges worth knowing — `read_stdin()` stops at the first
+  newline unless called with `"all"`, `annualized_return()` is a per-step
+  geometric factor rather than `× 252`, `http_*` are `native_http_unavailable`
+  stubs in this build. Auto entries remain only as the fallback for builtins
+  added later.
+
 ### Fixed
 
 - `builtins.lume` had drifted to 51 of the 140 builtins the host registers: the

@@ -1,7 +1,7 @@
 // Lume 内置函数声明 —— 由 C 运行时提供，非 .lume 源码定义。
 // 本文件仅供编辑器“跳转到定义 / 大纲”参考（Ctrl+Click 内置函数跳到这里），
 // 不会被编译或 import。每个函数附行为说明与实现位置。
-// 生成来源：interp.c bridge_seed_builtins() 注册表（140 个；51 个有手写说明，89 个是自动条目）。
+// 生成来源：interp.c bridge_seed_builtins() 注册表（140 个；140 个有手写说明，0 个是自动条目）。
 // 生成脚本：editor/lume-vscode/scripts/gen-builtins.py（lume 加内置后重跑即可，
 //          `--check` 只校验漂移，接在 `make check` 的 builtins-doc-gate 里）。
 
@@ -35,11 +35,41 @@ func string(value) {}  // 实现: lang/builtins.c
 // 值的可读序列化（调试用）。参数：value → string。实现：lang/builtins.c
 func stringify(value) {}  // 实现: lang/builtins.c
 
+// 数值 → 可往返的最短十进制串：整数走 %lld；浮点依次试 %.15g/16g/17g，取第一个能被 strtod 还原的，避免 0.1+0.2 露尾巴。
+func num_str(n) {}  // 实现: lang/builtins.c
+
 // ── 字符串变换 ──
 // 字面量全局替换：replace(s, from, to) 把 s 中所有 from 替换为 to。
 //   from 为空或无匹配 → 返回原串；UTF-8 按字节序列匹配（中文可用）。
 //   实现：lang/builtins_str.c
 func replace(s, from, to) {}  // 实现: lang/builtins_str.c
+
+// ASCII 大写：只把 a-z 抬成 A-Z，其余字节（含非 ASCII）原样，长度不变。参数：s(string) → string。
+func upper(s) {}  // 实现: lang/builtins_str.c
+
+// ASCII 小写：只把 A-Z 降成 a-z，其余原样。参数：s(string) → string。
+func lower(s) {}  // 实现: lang/builtins_str.c
+
+// 只把首字节的 a-z 抬成 A-Z，其余不转小写；空串返回空串。参数：s(string) → string。
+func capitalize(s) {}  // 实现: lang/builtins_str.c
+
+// 去掉首尾 ASCII 空白（空格、\t、\n、\r、\f、\v），中间的空白保留。参数：s(string) → string。
+func trim(s) {}  // 实现: lang/builtins_str.c
+
+// 按字节判断子串，不走正则；空子串恒为 true。参数：s, sub(string) → bool。
+func contains(s, sub) {}  // 实现: lang/builtins_str.c
+
+// 按 sep 切分，保留空段、不限段数；sep 为空串时整串作为单元素返回。参数：s, sep(string) → list[string]。
+func split(s, sep) {}  // 实现: lang/builtins_str.c
+
+// 逐元素拼接：元素是字符串就原样，其他走 str 化；结果超 16MB 报错。参数：list, sep(string) → string。
+func join(list, sep) {}  // 实现: lang/builtins_str.c
+
+// start 为负从尾部倒数，越界夹到 [0,len]；第三参 len 截断（负按 0，超尾自动截）。参数：s, start[, len] → string。
+func substr(s, start, len) {}  // 实现: lang/builtins_str.c
+
+// RFC 3986 百分号编码（大写 %XX）：保留 A-Za-z0-9 与 - . _ ~，再加 URL 定界符 / : ? # @ ! $ & ' ( ) * + , ; =；空格、中文、% 等按 UTF-8 字节转义。
+func url_encode(s) {}  // 实现: lang/builtins_str.c
 
 // ── 密码哈希 ──
 // SHA-512 crypt($6$) 口令哈希，salt 由 pid + 秒级时间拼成（$6$xxxxxxxxxxxx$ 格式）。
@@ -194,275 +224,250 @@ func render(vdom) {}  // 实现: lang/vdom.c
 // HTML 文本（自动 XSS 转义）。参数：text → string。实现：lang/vdom.c
 func html(text) {}  // 实现: lang/vdom.c
 
-// ── 其他内建（自动条目：签名取自 typecheck.c 的 arity，说明待补）──
-//
-// 这一组是机械生成的：能跳到定义、能看到参数个数与实现文件，但没有行为/边界/报错文案。
-// 要升级成精讲条目，就在本脚本的 SIG/DOC/IMPL 里补上并加进 GROUPS 再重跑；
-// docs/LUME.md 的内建表是写说明的现成底稿。
+// ── 正则与格式化 ──
+// POSIX ERE 全量扫描：返回 [{text, index, groups[]}]（最多 9 个捕获组），零宽匹配即停；pattern 非法报错。参数：pattern, text → list。
+func str_match(pattern, text) {}  // 实现: lang/builtins.c
 
-// 参数 1..1。行为说明待补
-func annualized_return(a) {}  // 实现: lang/builtins_math.c
+// str_match 的别名（注册表复用同一实现），语义完全一致；新代码建议用 str_match。
+func regex(pattern, text) {}  // 实现: lang/builtins.c
 
-// 参数 1..1。行为说明待补
-func annualized_volatility(a) {}  // 实现: lang/builtins_math.c
+// 整数「分」→ 定点金额串：decimals 必须在 0..6，按位插小数点并补零，不四舍五入。参数：cents(int), decimals(int) → string。
+func fmt_cents(cents, decimals) {}  // 实现: lang/builtins_str.c
 
-// 参数 0..任意。行为说明待补
-func argv(...) {}  // 实现: lang/builtins.c
+// ── 哈希 / 编码 / 签名 ──
+// SHA-256 摘要 → 64 位小写 hex。参数：s(string) → string。
+func sha256(s) {}  // 实现: lang/builtins_crypt.c
 
-// 参数 4..4。行为说明待补
-func atr(a, b, c, d) {}  // 实现: lang/builtins_math.c
+// HMAC-SHA256 → 64 位小写 hex。参数：key, message(string) → string。
+func hmac_sha256(key, message) {}  // 实现: lang/builtins_crypt.c
 
-// 参数 1..1。行为说明待补
-func base64_decode(a) {}  // 实现: lang/builtins_crypt.c
+// hex → 原始字节串（可含 NUL）；长度必须为偶数，非 hex 字符报错。参数：hex(string) → string。
+func hex_decode(hex) {}  // 实现: lang/builtins_crypt.c
 
-// 参数 1..1。行为说明待补
-func base64_encode(a) {}  // 实现: lang/builtins_crypt.c
+// 标准 Base64 编码（带 = 填充）。参数：s(string) → string。
+func base64_encode(s) {}  // 实现: lang/builtins_crypt.c
 
-// 参数 2..2。行为说明待补
-func bit_or(a, b) {}  // 实现: lang/builtins_math.c
+// 标准 Base64 → 字节串；长度须为 4 的倍数，填充位置或字符非法都报错。参数：s(string) → string。
+func base64_decode(s) {}  // 实现: lang/builtins_crypt.c
 
-// 参数 2..2。行为说明待补
-func bit_xor(a, b) {}  // 实现: lang/builtins_math.c
+// 由 64 hex 的 Ed25519 私钥导出公钥（32 字节 → 64 hex）。参数：secret_hex → string。
+func ed25519_pubkey(secret_hex) {}  // 实现: lang/builtins_crypt.c
 
-// 参数 2..2。行为说明待补
-func bitand(a, b) {}  // 实现: lang/builtins_math.c
+// Ed25519 确定性签名 → 128 hex。参数：message, secret_hex → string。
+func ed25519_sign(message, secret_hex) {}  // 实现: lang/builtins_crypt.c
 
-// 参数 2..2。行为说明待补
-func bitor(a, b) {}  // 实现: lang/builtins_math.c
+// 验签 → bool；签名/公钥格式不对或验不过都返回 false。参数：message, sig_hex, pub_hex。
+func ed25519_verify(message, sig_hex, pub_hex) {}  // 实现: lang/builtins_crypt.c
 
-// 参数 3..3。行为说明待补
-func bollinger(a, b, c) {}  // 实现: lang/builtins_math.c
-
-// 参数 1..1。行为说明待补
-func calmar_ratio(a) {}  // 实现: lang/builtins_math.c
-
-// 参数 1..任意。行为说明待补
-func capitalize(a, ...) {}  // 实现: lang/builtins_str.c
-
-// 参数 2..2。行为说明待补
-func chisq_cdf(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func const_time_eq(a, b) {}  // 实现: lang/builtins_crypt.c
-
-// 参数 2..任意。行为说明待补
-func contains(a, b, ...) {}  // 实现: lang/builtins_str.c
-
-// 参数 2..2。行为说明待补
-func correlation(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func crypt_verify(a, b) {}  // 实现: lang/builtins_crypt.c
-
-// 参数 1..1。行为说明待补
-func cumulative_return(a) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func div(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func downside_deviation(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 0..0。行为说明待补
+// 生成 {secret, public} 两个 hex 字段；没有安全随机源时报错（不会退回弱随机）。参数：无。
 func ed25519_keypair() {}  // 实现: lang/builtins_crypt.c
 
-// 参数 1..1。行为说明待补
-func ed25519_pubkey(a) {}  // 实现: lang/builtins_crypt.c
+// crypt(3) 校验 hash 与明文 → bool；bcrypt $2* 只有 host 侧支持，缺支持时报错。参数：hash, password。
+func crypt_verify(hash, password) {}  // 实现: lang/builtins_crypt.c
 
-// 参数 2..2。行为说明待补
-func ed25519_sign(a, b) {}  // 实现: lang/builtins_crypt.c
+// 常量时间比较两个字符串（长度不同也不提前返回，防时序侧信道）→ bool。参数：a, b。
+func const_time_eq(a, b) {}  // 实现: lang/builtins_crypt.c
 
-// 参数 3..3。行为说明待补
-func ed25519_verify(a, b, c) {}  // 实现: lang/builtins_crypt.c
+// ── 类型 / 错误 / 进程 ──
+// 取值类型名：null / bool / int / float / string / map / list / function / native / env / object。参数：value → string。
+func typeof(value) {}  // 实现: lang/builtins.c
 
-// 参数 1..1。行为说明待补
-func erf(a) {}  // 实现: lang/builtins_math.c
+// 立刻以该消息报错并中断当前调用（vm_set_error 语义，不是构造可返回的 error 值）。参数：message(string)。
+func error(message) {}  // 实现: lang/builtins.c
 
-// 参数 1..1。行为说明待补
-func error(a) {}  // 实现: lang/builtins.c
+// 脚本命令行参数列表（不含解释器自身参数）。参数：无 → list[string]。
+func argv() {}  // 实现: lang/builtins_fs.c
 
-// 参数 2..2。行为说明待补
-func ewma(a, b) {}  // 实现: lang/builtins_math.c
+// 默认只读到第一个换行；read_stdin("all") 读到 EOF；上限 16MB，超出报错。参数：[mode] → string。
+func read_stdin(mode) {}  // 实现: lang/builtins_fs.c
 
-// 参数 2..2。行为说明待补
-func expected_shortfall(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func fmt_cents(a, b) {}  // 实现: lang/builtins_str.c
-
-// 参数 1..1。行为说明待补
-func gamma(a) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..6。行为说明待补
-func gbdt_fit(a, b, c, d, e, f) {}  // 实现: lang/builtins_math_gbdt.inc
-
-// 参数 2..2。行为说明待补
-func gbdt_predict(a, b) {}  // 实现: lang/builtins_math_gbdt.inc
-
-// 参数 1..1。行为说明待补
-func hex_decode(a) {}  // 实现: lang/builtins_crypt.c
-
-// 参数 2..2。行为说明待补
-func hmac_sha256(a, b) {}  // 实现: lang/builtins_crypt.c
-
-// 参数 1..任意。行为说明待补
-func http_delete(a, ...) {}  // 实现: lang/builtins.c
-
-// 参数 1..任意。行为说明待补
-func http_get(a, ...) {}  // 实现: lang/builtins.c
-
-// 参数 1..任意。行为说明待补
-func http_patch(a, ...) {}  // 实现: lang/builtins.c
-
-// 参数 1..任意。行为说明待补
-func http_post(a, ...) {}  // 实现: lang/builtins.c
-
-// 参数 1..任意。行为说明待补
-func http_put(a, ...) {}  // 实现: lang/builtins.c
-
-// 参数 3..3。行为说明待补
-func ibeta(a, b, c) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func igamma(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..任意。行为说明待补
-func join(a, b, ...) {}  // 实现: lang/builtins_str.c
-
-// 参数 4..4。行为说明待补
-func kdj(a, b, c, d) {}  // 实现: lang/builtins_math.c
-
-// 参数 1..1。行为说明待补
-func kelly_fraction(a) {}  // 实现: lang/builtins_math.c
-
-// 参数 1..1。行为说明待补
-func kurtosis(a) {}  // 实现: lang/builtins_math.c
-
-// 参数 1..1。行为说明待补
-func lgamma(a) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func linreg(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 1..任意。行为说明待补
-func lower(a, ...) {}  // 实现: lang/builtins_str.c
-
-// 参数 4..4。行为说明待补
-func macd(a, b, c, d) {}  // 实现: lang/builtins_math.c
-
-// 参数 1..1。行为说明待补
-func max_drawdown(a) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func mod(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func multipart(a, b) {}  // 实现: lang/builtins.c
-
-// 参数 1..1。行为说明待补
-func normcdf(a) {}  // 实现: lang/builtins_math.c
-
-// 参数 1..1。行为说明待补
-func num_str(a) {}  // 实现: lang/builtins.c
-
-// 参数 2..2。行为说明待补
-func obv(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func param_var(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 1..1。行为说明待补
-func pct_change(a) {}  // 实现: lang/builtins_math.c
-
-// 参数 0..任意。行为说明待补
-func read_stdin(...) {}  // 实现: lang/builtins.c
-
-// 参数 2..2；注册表复用 b_str_match（别名）。行为说明待补
-func regex(a, b) {}  // 实现: lang/builtins.c
-
-// 参数 2..任意。行为说明待补
-func rename(a, b, ...) {}  // 实现: lang/builtins.c
-
-// 参数 2..2。行为说明待补
-func rolling_max(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func rolling_mean(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func rolling_min(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func rolling_stddev(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func rsi(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2；host-only（lume-core 没有）。行为说明待补
-func rsi_cutler(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 1..1。行为说明待补
-func semivariance(a) {}  // 实现: lang/builtins_math.c
-
-// 参数 1..1。行为说明待补
-func sha256(a) {}  // 实现: lang/builtins_crypt.c
-
-// 参数 2..2。行为说明待补
-func sharpe_annualized(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func sharpe_ratio(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func shl(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func shr(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 1..1。行为说明待补
-func skew(a) {}  // 实现: lang/builtins_math.c
-
-// 参数 1..1。行为说明待补
-func sort(a) {}  // 实现: lang/builtins.c
-
-// 参数 2..2。行为说明待补
-func sortino_ratio(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..2。行为说明待补
-func spearman(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 2..任意。行为说明待补
-func split(a, b, ...) {}  // 实现: lang/builtins_str.c
-
-// 参数 2..2。行为说明待补
-func str_match(a, b) {}  // 实现: lang/builtins.c
-
-// 参数 2..任意。行为说明待补
-func substr(a, b, ...) {}  // 实现: lang/builtins_str.c
-
-// 参数 2..2。行为说明待补
-func tdist_cdf(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 1..任意。行为说明待补
-func trim(a, ...) {}  // 实现: lang/builtins_str.c
-
-// 参数 1..1。行为说明待补
-func typeof(a) {}  // 实现: lang/builtins.c
-
-// 参数 1..任意。行为说明待补
-func unlink(a, ...) {}  // 实现: lang/builtins.c
-
-// 参数 1..任意。行为说明待补
-func upper(a, ...) {}  // 实现: lang/builtins_str.c
-
-// 参数 1..1。行为说明待补
-func url_encode(a) {}  // 实现: lang/builtins_str.c
-
-// 参数 2..2。行为说明待补
-func value_at_risk(a, b) {}  // 实现: lang/builtins_math.c
-
-// 参数 0..0；host-only（lume-core 没有）。行为说明待补
+// VM 自身指标 map：rss_bytes / gc_pending_bytes / gc_threshold_bytes / gc_ceiling_bytes / gc_request_bytes / gc_collections / pid。host-only（lume-core 没有）。
 func vm_stats() {}  // 实现: lang/builtins.c
 
-// 参数 4..4。行为说明待补
-func williams_r(a, b, c, d) {}  // 实现: lang/builtins_math.c
+// ── 文件与列表 ──
+// 删除单个普通文件 → bool（不存在或是目录返回 false）；受写侧护栏约束（--no-fs / LUME_NO_FS=1 关闭全部文件访问，LUME_FS_ROOT 限目录）。参数：path。
+func unlink(path) {}  // 实现: lang/builtins_fs.c
+
+// 重命名/移动文件 → bool；不覆盖已存在的目标；两端都过写侧护栏（同 unlink）。参数：old, new。
+func rename(old, new) {}  // 实现: lang/builtins_fs.c
+
+// 原地排序并返回同一个 list：全数值（int/float 可混排）升序或全字符串字典序；混合类型报错。参数：list → list。
+func sort(list) {}  // 实现: lang/builtins.c
+
+// ── 表单与 HTTP 客户端 ──
+// 解析 multipart/form-data：body + content_type → list，每项 {name, filename, type, body}；boundary 缺失或格式错报 parse failed。
+func multipart(body, content_type) {}  // 实现: lang/builtins.c
+
+// HTTP 客户端内建。本仓默认构建没有 LUME_HAS_HTTP，调用直接报 http_* unavailable（tests/http-unavailable-gate.sh 守着）；要真发请求得用 host 侧能力或编译期打开。
+func http_get(url) {}  // 实现: lang/builtins.c
+
+// 同 http_get：默认构建是 native_http_unavailable 桩，直接报错，不是可用 HTTP。
+func http_post(url) {}  // 实现: lang/builtins.c
+
+// 同 http_get：默认构建是 native_http_unavailable 桩，直接报错，不是可用 HTTP。
+func http_put(url) {}  // 实现: lang/builtins.c
+
+// 同 http_get：默认构建是 native_http_unavailable 桩，直接报错，不是可用 HTTP。
+func http_patch(url) {}  // 实现: lang/builtins.c
+
+// 同 http_get：默认构建是 native_http_unavailable 桩，直接报错，不是可用 HTTP。
+func http_delete(url) {}  // 实现: lang/builtins.c
+
+// ── 概率分布 ──
+// 标准正态累积分布 Φ(x)。参数：x → float。
+func normcdf(x) {}  // 实现: lang/builtins_math.c
+
+// 误差函数 erf(x)。参数：x → float。
+func erf(x) {}  // 实现: lang/builtins_math.c
+
+// Γ(x)（tgamma），x 必须 > 0，否则报错。参数：x → float。
+func gamma(x) {}  // 实现: lang/builtins_math.c
+
+// ln Γ(x)，x 必须 > 0，否则报错。参数：x → float。
+func lgamma(x) {}  // 实现: lang/builtins_math.c
+
+// 正则化下不完全 Gamma P(a,x)，要求 a>0、x>=0。参数：a, x → float。
+func igamma(a, x) {}  // 实现: lang/builtins_math.c
+
+// 正则化不完全 Beta I_x(a,b)，要求 a>0、b>0、0<=x<=1。参数：a, b, x → float。
+func ibeta(a, b, x) {}  // 实现: lang/builtins_math.c
+
+// Student t 分布累积分布，df>0。参数：t, df → float。
+func tdist_cdf(t, df) {}  // 实现: lang/builtins_math.c
+
+// 卡方分布累积分布，df>0。参数：x, df → float。
+func chisq_cdf(x, df) {}  // 实现: lang/builtins_math.c
+
+// ── 技术指标（输出等长，前置 NaN） ──
+// 滚动窗口最大值：输出与输入等长，前 window-1 个为 NaN，window>=1。参数：list, window → list。
+func rolling_max(list, window) {}  // 实现: lang/builtins_math.c
+
+// 滚动窗口最小值：等长输出，前置 NaN，window>=1。参数：list, window → list。
+func rolling_min(list, window) {}  // 实现: lang/builtins_math.c
+
+// 滚动窗口算术均值：等长输出，前置 NaN，window>=1。参数：list, window → list。
+func rolling_mean(list, window) {}  // 实现: lang/builtins_math.c
+
+// 滚动窗口样本标准差（分母 window-1）：等长输出，前置 NaN。参数：list, window → list。
+func rolling_stddev(list, window) {}  // 实现: lang/builtins_math.c
+
+// 指数加权移动平均：以首个值为种子，e = alpha*x + (1-alpha)*e 递推，等长输出、无前置 NaN，alpha∈(0,1]。参数：list, alpha → list。
+func ewma(list, alpha) {}  // 实现: lang/builtins_math.c
+
+// 逐期百分比变化 ×100（前值为 0 得 NaN），长度 n-1、不是等长。参数：prices → list。
+func pct_change(prices) {}  // 实现: lang/builtins_math.c
+
+// KDJ：返回 {rsv, k, d, j} 四条等长序列（前置 NaN），要求三输入等长、period>=2。参数：high, low, close, period → map。
+func kdj(high, low, close, period) {}  // 实现: lang/builtins_math.c
+
+// 威廉 %R（-100..0）：等长输出、前置 NaN，三输入等长、period>=2。参数：high, low, close, period → list。
+func williams_r(high, low, close, period) {}  // 实现: lang/builtins_math.c
+
+// 平均真实波幅（Wilder 平滑）：等长输出、前置 NaN，period>=1。参数：high, low, close, period → list。
+func atr(high, low, close, period) {}  // 实现: lang/builtins_math.c
+
+// 能量潮：收涨加量、收跌减量、平盘不动，等长输出，要求两输入等长且 n>=2。参数：close, volume → list。
+func obv(close, volume) {}  // 实现: lang/builtins_math.c
+
+// Wilder RSI（0..100）：等长输出，前 window 个为 NaN，window∈[1, len-1]。参数：prices, window → list。
+func rsi(prices, window) {}  // 实现: lang/builtins_math.c
+
+// Cutler 版 RSI：用简单均值代替 Wilder 平滑，输出与长度约束同 rsi。参数：prices, window → list。
+func rsi_cutler(prices, window) {}  // 实现: lang/builtins_math.c
+
+// MACD：返回 {macd, signal, hist} 三条等长 EMA 序列（前置 NaN），各周期 >=1。参数：prices, fast, slow, signal → map。
+func macd(prices, fast, slow, signal) {}  // 实现: lang/builtins_math.c
+
+// 布林带：返回 {mid, upper, lower}，中轨为 window 均值、上下轨为 ±k 倍样本标准差，window∈[2, len]。参数：prices, window, k → map。
+func bollinger(prices, window, k) {}  // 实现: lang/builtins_math.c
+
+// ── 组合绩效（收益/回撤为百分数） ──
+// 最大回撤，百分数正数（12.3 表示 12.3%），n>=2。参数：prices → float。
+func max_drawdown(prices) {}  // 实现: lang/builtins_math.c
+
+// (均值-rf)/样本标准差，不年化；sd=0 返回 NaN。收益与 rf 同单位（百分数）。参数：returns, rf → float。
+func sharpe_ratio(returns, rf) {}  // 实现: lang/builtins_math.c
+
+// (均值-rf)/下行标准差（以 rf 为门槛、分母 n），不年化；分母为 0 返回 NaN。参数：returns, rf → float。
+func sortino_ratio(returns, rf) {}  // 实现: lang/builtins_math.c
+
+// sharpe_ratio × sqrt(252)，即日频年化版。参数：returns, rf → float。
+func sharpe_annualized(returns, rf) {}  // 实现: lang/builtins_math.c
+
+// 按步长的几何收益 (P_last/P_first)^(1/(n-1)) - 1；名字里的 annualized 是历史叫法，不乘 252——日线数据下它等于日均几何收益，别看错。
+func annualized_return(prices) {}  // 实现: lang/builtins_math.c
+
+// 样本标准差 × sqrt(252)（M55_ANNUAL_SCALE=15.8745…）。参数：returns → float。
+func annualized_volatility(returns) {}  // 实现: lang/builtins_math.c
+
+// 区间累计收益 P_last/P_first - 1，小数形式（不是百分数）。参数：prices → float。
+func cumulative_return(prices) {}  // 实现: lang/builtins_math.c
+
+// 半方差：以均值为中心的负偏差平方均值（分母 n）。参数：returns → float。
+func semivariance(returns) {}  // 实现: lang/builtins_math.c
+
+// 下行标准差：低于 threshold 的偏差平方均值开根（分母 n）。参数：returns, threshold → float。
+func downside_deviation(returns, threshold) {}  // 实现: lang/builtins_math.c
+
+// 历史法 VaR：取 level 分位再取负，正数表示亏损幅度。参数：returns, level（0<level<1）→ float。
+func value_at_risk(returns, level) {}  // 实现: lang/builtins_math.c
+
+// 历史法 ES（CVaR）：≤ level 分位那部分均值的相反数；尾部为空时报错。参数：returns, level → float。
+func expected_shortfall(returns, level) {}  // 实现: lang/builtins_math.c
+
+// 正态法 VaR：-(μ + z(level)·σ)，σ 为样本标准差、z 由 norminv 给。参数：returns(int/float 列表), level → float。
+func param_var(returns, level) {}  // 实现: lang/builtins_math.c
+
+// 日均百分比收益 / 最大回撤百分数（分子分母都是百分数），回撤为 0 返回 NaN。参数：prices → float。
+func calmar_ratio(prices) {}  // 实现: lang/builtins_math.c
+
+// Kelly 比例 = 均值/样本方差；方差 <=0 返回 NaN。参数：returns → float。
+func kelly_fraction(returns) {}  // 实现: lang/builtins_math.c
+
+// ── 统计 ──
+// Pearson 相关系数，等长 n>=2，任一序列恒定时报错。参数：a, b → float。
+func correlation(a, b) {}  // 实现: lang/builtins_math.c
+
+// 最小二乘线性回归 → {slope, intercept, r2}；x 恒定时报错（y 恒定时 r2 记为 1 或 NaN）。参数：x, y → map。
+func linreg(x, y) {}  // 实现: lang/builtins_math.c
+
+// Spearman 秩相关（并列取平均秩），等长 n>=2。参数：a, b → float。
+func spearman(a, b) {}  // 实现: lang/builtins_math.c
+
+// 样本偏度（Fisher-Pearson 调整式，正态≈0），n>=3，恒定时报错。参数：x → float。
+func skew(x) {}  // 实现: lang/builtins_math.c
+
+// 超额峰度（正态≈0，样本无偏式），n>=4，恒定时报错。参数：x → float。
+func kurtosis(x) {}  // 实现: lang/builtins_math.c
+
+// ── 机器学习（GBDT） ──
+// 平方损失梯度提升回归树，训练出模型 map {base, lr, trees}，模型内部全是 GC 管的 list；参数 2..6（X, y 必填，rounds/depth/lr/min_leaf 可选）。
+func gbdt_fit(X, y, rounds, depth, lr, min_leaf) {}  // 实现: lang/builtins_math_gbdt.inc
+
+// 用 gbdt_fit 的模型给 X 打分 → float list（长度 = X 行数）。参数：model, X → list。
+func gbdt_predict(model, X) {}  // 实现: lang/builtins_math_gbdt.inc
+
+// ── 位运算 ──
+// 按位或，要求 int 参数。参数：a, b(int) → int。
+func bitor(a, b) {}  // 实现: lang/builtins_math.c
+
+// 按位与，要求 int 参数。参数：a, b(int) → int。
+func bitand(a, b) {}  // 实现: lang/builtins_math.c
+
+// 按位或（独立实现，与 bitor 等价），要求 int 参数。参数：a, b(int) → int。
+func bit_or(a, b) {}  // 实现: lang/builtins_math.c
+
+// 按位异或，要求 int 参数。参数：a, b(int) → int。
+func bit_xor(a, b) {}  // 实现: lang/builtins_math.c
+
+// 左移，要求 int 参数。参数：a, n(int) → int。
+func shl(a, n) {}  // 实现: lang/builtins_math.c
+
+// 算术右移，要求 int 参数。参数：a, n(int) → int。
+func shr(a, n) {}  // 实现: lang/builtins_math.c
+
+// 整数除法（截断），要求 int 参数。参数：a, b(int) → int。
+func div(a, b) {}  // 实现: lang/builtins_math.c
+
+// 整数取余，要求 int 参数。参数：a, b(int) → int。
+func mod(a, b) {}  // 实现: lang/builtins_math.c
