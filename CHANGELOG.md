@@ -6,6 +6,22 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed (数值结果会变)
+
+- **`annualized_return()` 改成真正的 CAGR**：`(P_last/P_first)^(252/(n-1)) - 1`，
+  与 `annualized_volatility()` / `sharpe_annualized()` 的 `sqrt(252)` 同口径。旧行为
+  （`^(1/(n-1)) - 1`，其实是日均几何收益）原样搬到新内建 **`geometric_return()`**。
+  同一「10 个交易日 +4%」序列：`annualized_return` = `1.68683`、
+  `geometric_return` = `0.00392977`。把旧值当日均收益用的地方要重算。
+  `lume-core` 已同步（`src/builtins_math_quant_ratio.inc` + `rt_07_perf_ratios.inc`）。
+
+### Added
+
+- **`len_chars(s)` / `substr_chars(s, start[, len])`**：UTF-8 码点视角的字符串内建。
+  字符串仍是字节序列，`len("中文")=6`、`substr("中文",0,1)` 切出半个字符；这两个
+  按字数：`len_chars("中文")=2`、`substr_chars("中文",0,1)="中"`。负 `start` 从尾部
+  倒数、越界夹紧、`len` 负按 0、超尾自动截，非法 UTF-8 不报错。`lume-core` 已同步。
+
 ### Fixed
 
 - **`atr()` 改为 Wilder RMA（数值结果会变）**：原来是「最近 period 根 TR 的简单平均」，

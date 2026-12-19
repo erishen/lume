@@ -162,10 +162,16 @@ import 同名、import 与用户声明（`let`/`func`）同名。注意：遮蔽
 - **单位不统一**：`pct_change` / `max_drawdown` / `calmar_ratio` 的收益与回撤都是
   **百分数**（`12.3` = 12.3%），而 `cumulative_return(prices)` 返回 **小数**（`0.123`），
   `annualized_return(prices)` 也是小数。三者放同一张表里必须先换算。
-- **`annualized_return` 不年化**：实现是 `(P_last/P_first)^(1/(n-1)) - 1`，即**单步**
-  几何收益（日线数据就是日均几何收益），**不乘 252**；真正乘 `sqrt(252)` 的是
-  `annualized_volatility` 与 `sharpe_annualized`。要年化收益自己在外面
-  `pow(1+r, 252) - 1`，别指望这名字。
+- **`annualized_return` 现在真年化（2026-12 起），`geometric_return` 才是单步**：
+  `annualized_return` = `(P_last/P_first)^(252/(n-1)) - 1`，与 `annualized_volatility`
+  / `sharpe_annualized` 的 `sqrt(252)` 同口径；`geometric_return` 是
+  `(P_last/P_first)^(1/(n-1)) - 1`（日线数据即日均几何收益）。**升级注意**：更早的
+  版本把后者塞在 `annualized_return` 这个名字里，同一「10 个交易日 +4%」序列旧值
+  `0.00392977`、新值 `1.68683`，把旧值当日均收益用的地方要重算。
+- **`len` / `substr` 是字节，`len_chars` / `substr_chars` 才是字数**：字符串是字节
+  序列，`len("中文")` 得 `6`、`substr("中文",0,1)` 只切出 1 个字节（半个汉字，非法
+  UTF-8）；做 CJK 截断/分页用码点版，`len_chars("中文")=2`、
+  `substr_chars("中文",0,2)="中文"`。两套都是负 `start` 从尾部倒数、越界夹紧。
 - **序列内建等长、前置 NaN**：`rolling_*` / `rsi` / `macd` / `bollinger` / `kdj` 输出与
   输入等长、不足窗口的前缀填 `NaN`（方便直接和价格画在一起）；唯一例外是
   `pct_change`，长度是 `n-1`。`ewma` 用首值作种子，所以没有前置 NaN。
