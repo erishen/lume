@@ -387,7 +387,7 @@ else
     CHECK_LINT := lint
 endif
 
-check: all $(CHECK_LINT) crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) $(GC_KNOBS_GATE) builtin-numeric-gate builtins-doc-gate $(EDITOR_JUMP_GATE) progressive-map-gate typecheck-empty-list-arg-gate check-examples
+check: all $(CHECK_LINT) crypt-test $(HTTP_UNAVAILABLE_GATE) $(HEADER_BYTE_GATE) $(GC_KNOBS_GATE) builtin-numeric-gate builtins-doc-gate $(EDITOR_JUMP_GATE) progressive-map-gate typecheck-empty-list-arg-gate release-version-gate check-examples
 
 # The interpreter half of `check`, split out so a lane that cannot build the
 # whole gate (Linux CI builds with WERROR=1 in the test job and has no
@@ -972,6 +972,11 @@ check-version:
 # stub is a stub that eventually ships. check-version fails until it exists.
 release-version:
 	@python3 scripts/set-release-version.py "$(VERSION)"
+
+# The script's job is to refuse things; a gate that only ran the happy path
+# would pass while every refusal was broken. Negative controls, in a temp tree.
+release-version-gate:
+	@python3 tests/test_set_release_version.py
 
 # Re-generate tests/baseline-*.expected with the sibling lume-core
 # interpreter (build it with `make -C ../lume-core` first).  run_all.sh only
