@@ -6,6 +6,37 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-20
+
+### Fixed
+
+- **`/evidence` 索引不再静默截断，也不再回吐绝对路径。** 列出记录有 128 条上限，
+  之前撞到上限和"目录里正好 128 条"在响应里长得一模一样——审计端点最不能做的事
+  就是让人以为看到的是全量。现在会多探一条，还有记录就出 `"truncated":true`。
+  另外索引原本把 `LUME_EVIDENCE_DIR` 原样回给客户端，等于把服务端目录结构交出去；
+  改成只回挂载点的叶子名 `dir_name`（够分辨两份挂载，不含路径）。三个分支（正常 /
+  目录缺失 / 未配置）字段形状一致。
+  实测：130 条目录 → `truncated:true` + 128 条最新记录；2 条 → `false`；目录缺失
+  → 空列表 + `false`。
+
+### Added
+
+- **`/evidence` 进了 smoke 套件**（10 条断言）：索引命中 fixture、单条 200 并带
+  chain、未知记录 404、POST 405、HEAD 200、`..%2f` 穿越拒绝，以及未设
+  `LUME_EVIDENCE_DIR` 时的 `configured:false`（短命第二实例）。本机
+  `PASS=172 FAIL=0`（node 相关 2 条 SKIP）。
+
+### Build
+
+- **`make release-version VERSION=x.y.z`**：一次改写 `Makefile` 与
+  `Dockerfile.scanner` 里的版本字面量。两者必须同步，0.17.0 就是因为 scanner 的
+  `ARG` 还指着 `v0.16.7` 而红过一次。它拒绝空/格式错、同版本、倒退、以及两个字面量
+  本来就不一致的情况；CHANGELOG 标题仍由人写，`check-version` 会在缺失时报红。
+- **`make check-cross`**（随 0.17.1 之后的文档补充）：`check-sync` / `check-parity`
+  / `check-version` / `check-baseline` 合成一条，CONTRIBUTING 新增「Cutting a
+  release」章节，把 core→host 顺序和打 tag 后要核对的东西（两条工作流、资产数、
+  Release 正文、latest、解包跑一次）写成了固定步骤。
+
 ## [0.17.1] - 2026-12-20
 
 ### Added
