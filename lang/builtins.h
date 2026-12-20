@@ -173,6 +173,15 @@ Value b_skew(VM *vm, int argc, Value *args);
 Value b_kurtosis(VM *vm, int argc, Value *args);
 Value b_spearman(VM *vm, int argc, Value *args);
 Value b_kelly_fraction(VM *vm, int argc, Value *args);
+/* §6.7 描述统计与正态反函数 (2026-12-20, builtins_math.c): 与 core 同名同口径 */
+Value b_mean(VM *vm, int argc, Value *args);
+Value b_variance(VM *vm, int argc, Value *args);
+Value b_stddev(VM *vm, int argc, Value *args);
+Value b_median(VM *vm, int argc, Value *args);
+Value b_percentile(VM *vm, int argc, Value *args);
+Value b_covariance(VM *vm, int argc, Value *args);
+Value b_rank(VM *vm, int argc, Value *args);
+Value b_norminv(VM *vm, int argc, Value *args);
 Value b_el(VM *vm, int argc, Value *args);
 Value b_render(VM *vm, int argc, Value *args);
 Value b_html(VM *vm, int argc, Value *args);

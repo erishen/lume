@@ -4,12 +4,12 @@
 # check fails when the count grows OR the md5 changes.
 bridge_stub.c 1 258c9e4f0367c00afc78a2f63e46ba2f
 builtins.c 214 74c9f0406743e72af5ac7c256250b3fc
-builtins.h 178 322d8f73ab36ca4e2825f9662998fa16
+builtins.h 176 322d8f73ab36ca4e2825f9662998fa16
 builtins_catalog.c 46 8020c1791dada91d0e84cd810a8c1159
 builtins_fs.c 44 4449c19c523092001b1ca3c005b7d577
 builtins_http.c 595 d50b952ecb8957834c990586681d1e04
 builtins_internal.h 86 be273a1da6971063bd972d39674dd6b8
-builtins_math.c 3380 f4053cedf322066f1f52c882264df698
+builtins_math.c 3361 f4053cedf322066f1f52c882264df698
 builtins_sql.c 523 155ba4a360499cae8b56fc331476c5d0
 interp.c 385 f62c7aabfcadb8a87656bcd1efa13fee
 loader.c 0 e2c01faac87c5c1d9d333b32835bc5ad

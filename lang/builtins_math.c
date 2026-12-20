@@ -1413,6 +1413,159 @@ static void native_kelly_fraction(VM *vm, int argc, Value *args, Value *out) {
     *out = val_num(m / var);
 }
 
+/* ---- §6.7 描述统计与正态反函数 (2026-12-20) ----
+ * mean / variance / stddev / median / percentile / covariance / rank /
+ * norminv 一直是 lume-core 有、宿主没有的那一层。lang/ 现在同步 core 之后，
+ * lib/stats.lume 靠的就是这几个 (第一行就是 mean)：宿主能解析、能类型检查，
+ * 一执行就 "undefined variable 'mean'"。公式逐字照抄 core 的
+ * builtins_math_quant_stats.inc / quant_regress.inc / stoch_a_special.inc
+ * ——Welford 单遍、样本方差除 n-1、百分位线性插值、rank 平均秩、norminv
+ * 走已有的 Acklam 反演 (m55_norminv)。同样的输入在两边得到同一个 double。 */
+static void native_mean(VM *vm, int argc, Value *args, Value *out) {
+    ObjList *L;
+    if (argc < 1 || !m54_arg_list(vm, args[0], &L)) return;
+    if (L->count == 0) { vm_set_error(vm, "mean() needs a non-empty list"); return; }
+    int n; double *xs = m54_list_to_doubles(vm, L, &n);
+    if (!xs) return;
+    double s = 0.0;
+    for (int i = 0; i < n; i++) s += xs[i];
+    free(xs);
+    *out = val_num(s / (double)n);
+}
+
+static void native_variance(VM *vm, int argc, Value *args, Value *out) {
+    ObjList *L;
+    if (argc < 1 || !m54_arg_list(vm, args[0], &L)) return;
+    if (L->count < 2) { vm_set_error(vm, "variance() needs >= 2 elements"); return; }
+    int n; double *xs = m54_list_to_doubles(vm, L, &n);
+    if (!xs) return;
+    /* Welford: 大偏移下也稳, 与 core 的 native_variance 同一递推。 */
+    double m = 0.0, m2 = 0.0;
+    for (int i = 0; i < n; i++) {
+        double d = xs[i] - m;
+        m += d / (double)(i + 1);
+        m2 += d * (xs[i] - m);
+    }
+    free(xs);
+    *out = val_num(m2 / (double)(n - 1));   /* 样本方差, 除 n-1 */
+}
+
+static void native_stddev(VM *vm, int argc, Value *args, Value *out) {
+    ObjList *L;
+    if (argc < 1 || !m54_arg_list(vm, args[0], &L)) return;
+    if (L->count < 2) { vm_set_error(vm, "stddev() needs >= 2 elements"); return; }
+    int n; double *xs = m54_list_to_doubles(vm, L, &n);
+    if (!xs) return;
+    double m = 0.0, m2 = 0.0;
+    for (int i = 0; i < n; i++) {
+        double d = xs[i] - m;
+        m += d / (double)(i + 1);
+        m2 += d * (xs[i] - m);
+    }
+    free(xs);
+    *out = val_num(sqrt(m2 / (double)(n - 1)));
+}
+
+static void native_median(VM *vm, int argc, Value *args, Value *out) {
+    ObjList *L;
+    if (argc < 1 || !m54_arg_list(vm, args[0], &L)) return;
+    if (L->count == 0) { vm_set_error(vm, "median() needs a non-empty list"); return; }
+    int n; double *xs = m54_list_to_doubles(vm, L, &n);
+    if (!xs) return;
+    qsort(xs, (size_t)n, sizeof(double), m55_cmp_d);
+    double med = (n % 2) ? xs[n / 2] : 0.5 * (xs[n / 2 - 1] + xs[n / 2]);
+    free(xs);
+    *out = val_num(med);
+}
+
+static void native_percentile(VM *vm, int argc, Value *args, Value *out) {
+    ObjList *L; double p;
+    if (argc < 2 || !m54_arg_list(vm, args[0], &L) || !arg_num(vm, args[1], &p)) return;
+    if (p < 0.0 || p > 100.0) { vm_set_error(vm, "percentile() needs p in [0,100]"); return; }
+    if (L->count == 0) { vm_set_error(vm, "percentile() needs a non-empty list"); return; }
+    int n; double *xs = m54_list_to_doubles(vm, L, &n);
+    if (!xs) return;
+    qsort(xs, (size_t)n, sizeof(double), m55_cmp_d);
+    double r = p / 100.0 * (double)(n - 1);
+    int lo = (int)r;
+    double frac = r - (double)lo;
+    double v = lo + 1 < n ? xs[lo] + frac * (xs[lo + 1] - xs[lo]) : xs[lo];
+    free(xs);
+    *out = val_num(v);
+}
+
+static void native_covariance(VM *vm, int argc, Value *args, Value *out) {
+    ObjList *X, *Y;
+    if (argc < 2 || !m54_arg_list(vm, args[0], &X) || !m54_arg_list(vm, args[1], &Y)) return;
+    if (X->count != Y->count || X->count < 2) {
+        vm_set_error(vm, "covariance() needs two equal-length lists (n >= 2)");
+        return;
+    }
+    int n; double *xs = m54_list_to_doubles(vm, X, &n);
+    double *ys = xs ? m54_list_to_doubles(vm, Y, &n) : NULL;
+    if (!ys) { free(xs); return; }
+    /* 联合 Welford (West 形式), 与 core 逐字一致。 */
+    double mx = 0.0, my = 0.0, c = 0.0;
+    for (int i = 0; i < n; i++) {
+        double dx = xs[i] - mx, dy = ys[i] - my;
+        mx += dx / (double)(i + 1);
+        my += dy / (double)(i + 1);
+        c += dx * (ys[i] - my);
+    }
+    free(xs); free(ys);
+    *out = val_num(c / (double)(n - 1));
+}
+
+static void native_rank(VM *vm, int argc, Value *args, Value *out) {
+    ObjList *L;
+    if (argc < 1 || !m54_arg_list(vm, args[0], &L)) return;
+    if (L->count < 1) { vm_set_error(vm, "rank() needs >= 1 element"); return; }
+    int n; double *xs = m54_list_to_doubles(vm, L, &n);
+    if (!xs) return;
+    double *sorted = malloc((size_t)n * sizeof(double));
+    if (!sorted) { free(xs); vm_set_error(vm, "out of memory"); return; }
+    memcpy(sorted, xs, (size_t)n * sizeof(double));
+    qsort(sorted, (size_t)n, sizeof(double), m55_cmp_d);
+    Obj *res = AS_OBJ(make_list(vm));
+    vm_push(vm, val_obj(res));
+    for (int i = 0; i < n; i++) {
+        /* 二分定位首/末同值 → 平均秩 (ties 取均值, 与 R rank() 一致)。 */
+        int lo = 0, hi = n - 1, first = -1, last = -1;
+        while (lo <= hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (sorted[mid] < xs[i]) lo = mid + 1;
+            else { first = mid; hi = mid - 1; }
+        }
+        lo = 0; hi = n - 1;
+        while (lo <= hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (sorted[mid] > xs[i]) hi = mid - 1;
+            else { last = mid; lo = mid + 1; }
+        }
+        list_push(vm, res, val_num(((double)(first + 1) + (double)(last + 1)) / 2.0));
+    }
+    free(sorted); free(xs);
+    vm_pop(vm);
+    *out = val_obj(res);
+}
+
+static void native_norminv(VM *vm, int argc, Value *args, Value *out) {
+    double p;
+    if (argc < 1 || !arg_num(vm, args[0], &p)) return;
+    if (p <= 0.0 || p >= 1.0) { vm_set_error(vm, "norminv(): p must be in (0,1)"); return; }
+    *out = val_num(m55_norminv(p));
+}
+
+/* ---- §6.7 wrappers ---- */
+Value b_mean(VM *vm, int argc, Value *args)       { return vm_native(vm, argc, args, native_mean); }
+Value b_variance(VM *vm, int argc, Value *args)   { return vm_native(vm, argc, args, native_variance); }
+Value b_stddev(VM *vm, int argc, Value *args)     { return vm_native(vm, argc, args, native_stddev); }
+Value b_median(VM *vm, int argc, Value *args)     { return vm_native(vm, argc, args, native_median); }
+Value b_percentile(VM *vm, int argc, Value *args) { return vm_native(vm, argc, args, native_percentile); }
+Value b_covariance(VM *vm, int argc, Value *args) { return vm_native(vm, argc, args, native_covariance); }
+Value b_rank(VM *vm, int argc, Value *args)       { return vm_native(vm, argc, args, native_rank); }
+Value b_norminv(VM *vm, int argc, Value *args)    { return vm_native(vm, argc, args, native_norminv); }
+
 /* ---- #57 wrappers ---- */
 Value b_correlation(VM *vm, int argc, Value *args)   { return vm_native(vm, argc, args, native_correlation); }
 Value b_linreg(VM *vm, int argc, Value *args)        { return vm_native(vm, argc, args, native_linreg); }

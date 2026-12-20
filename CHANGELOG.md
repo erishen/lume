@@ -25,15 +25,21 @@ All notable changes to Lume are documented here. The format follows
   验证：`make` 干净、137 条 smoke 全过、`LUME_VISITS=1` 仍先注册
   `/api/visit` + `/api/visits`（`POST /api/visit` 返回 `{recorded,excluded}`）。
 
-### Known issues
+### Added
 
-- **宿主还没有 §6.7 的统计/特殊函数内建**：`mean` / `variance` /
-  `tdist_cdf` / `ibeta` / `igamma` 等在 lume-core 有、这里没有。因此
-  `import "std:stats"` 能解析、能类型检查，但一执行就 `undefined variable
-  'mean'` —— lume-core 的 `lib/stats.lume` 正是靠这些内建。要让 medical-stats
-  这类项目把引擎换成 `std:` 库，先把 lume-core 的
-  `builtins_math_quant_stats.inc`（282 行）/ `builtins_math_stoch_a_special.inc`
-  （166 行）/ `builtins_math_basic.inc`（272 行）连同注册表并进来。
+- **§6.7 描述统计/正态反函数补面**：`mean` / `variance` / `stddev` /
+  `median` / `percentile` / `covariance` / `rank` / `norminv` 此前只有
+  lume-core 有。上一节让宿主拿到了 `std:`，但 `lib/stats.lume` 第一行就是
+  `mean(...)`，于是 `import "std:stats"` 在宿主上能解析、能类型检查，一执行就
+  `undefined variable 'mean'`。公式逐字照抄 core 的
+  `builtins_math_quant_stats.inc` / `quant_regress.inc` /
+  `stoch_a_special.inc`（Welford 单遍、样本方差除 n-1、百分位线性插值、
+  `rank()` 并列取平均秩、`norminv()` 复用已有的 Acklam 反演），入参口径也
+  照抄（空列表 / 两列不等长 / 常数序列一律 `vm_set_error`）。
+  验证：lume-core 的四个一致性套件（`tests/{dist,stats,survival,glm}-consistency.lume`，
+  657 个输出记号）在宿主上跑出与 core 相同的数（core 只印 6 位有效数字，
+  宿主印 15 位，逐记号按 6 位对齐后差异 0）；`LUME_LIB=<lume-core>/lib` 下
+  `import "std:stats|survival|glm|dist"` 四个库在同一脚本里跑通。
 
 ## [0.16.7] - 2026-12-19
 

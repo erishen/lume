@@ -291,6 +291,9 @@ SIG.update({
     "kelly_fraction": "kelly_fraction(returns)", "correlation": "correlation(a, b)",
     "linreg": "linreg(x, y)", "spearman": "spearman(a, b)",
     "skew": "skew(x)", "kurtosis": "kurtosis(x)",
+    "mean": "mean(xs)", "variance": "variance(xs)", "stddev": "stddev(xs)",
+    "median": "median(xs)", "percentile": "percentile(xs, p)", "covariance": "covariance(a, b)",
+    "rank": "rank(xs)", "norminv": "norminv(p)",
     "gbdt_fit": "gbdt_fit(X, y, rounds, depth, lr, min_leaf)",
     "gbdt_predict": "gbdt_predict(model, X)",
     "bitor": "bitor(a, b)", "bitand": "bitand(a, b)", "bit_or": "bit_or(a, b)",
@@ -394,6 +397,14 @@ DOC.update({
     "correlation": "Pearson 相关系数，等长 n>=2，任一序列恒定时报错。参数：a, b → float。",
     "linreg": "最小二乘线性回归 → {slope, intercept, r2}；x 恒定时报错（y 恒定时 r2 记为 1 或 NaN）。参数：x, y → map。",
     "spearman": "Spearman 秩相关（并列取平均秩），等长 n>=2。参数：a, b → float。",
+    "mean": "算术均值 Σx/n，空列表报错。参数：xs → float。公式与 lume-core 同源（lib/stats.lume 的 stat_mean 直接调它）。",
+    "variance": "样本方差（Welford 单遍递推，除 n-1），n>=2。参数：xs → float。",
+    "stddev": "样本标准差 sqrt(variance)，n>=2。参数：xs → float。",
+    "median": "中位数：排序后取中点，偶数个取中间两个的平均。空列表报错。参数：xs → float。",
+    "percentile": "线性插值百分位：r = p/100·(n-1)，在 ⌊r⌋ 与 ⌈r⌉ 之间插值（与 R quantile type=7 同口径）。p ∈ [0,100]，越界报错。参数：xs, p → float。",
+    "covariance": "样本协方差（联合 Welford，除 n-1），两列表等长且 n>=2。参数：a, b → float。",
+    "rank": "秩次（1 起），并列取平均秩；返回与输入等长的 float 列表，常喂给 spearman。参数：xs → float[]。",
+    "norminv": "标准正态分位函数（Acklam 反演），p ∈ (0,1)，越界报错；norminv(0.975) ≈ 1.959964。参数：p → float。",
     "skew": "调整后 Fisher-Pearson 偏度 G1 = sqrt(n(n-1))/(n-2)·g1，g1 = m3/m2^1.5。与 pandas Series.skew()、R e1071 type=2 一致；对称分布≈0，右偏为正。n>=3，恒定时报错。参数：x → float。",
     "kurtosis": "无偏超额峰度 G2 = n(n+1)/((n-1)(n-2)(n-3))·Σd⁴/s⁴ − 3(n-1)²/((n-2)(n-3))，以样本标准差 s 为基准。正态≈0，与 pandas Series.kurt()、R e1071 type=2 一致。n>=4，恒定时报错。参数：x → float。",
 
@@ -444,7 +455,8 @@ _group("组合绩效（收益/回撤为百分数）").extend([
     "annualized_return", "annualized_volatility", "cumulative_return", "semivariance",
     "downside_deviation", "value_at_risk", "expected_shortfall", "param_var",
     "calmar_ratio", "kelly_fraction"])
-_group("统计").extend(["correlation", "linreg", "spearman", "skew", "kurtosis", "geometric_return"])
+_group("统计").extend(["correlation", "linreg", "spearman", "skew", "kurtosis", "geometric_return",
+                         "mean", "variance", "stddev", "median", "percentile", "covariance", "rank", "norminv"])
 _group("机器学习（GBDT）").extend(["gbdt_fit", "gbdt_predict"])
 _group("位运算").extend(["bitor", "bitand", "bit_or", "bit_xor", "shl", "shr", "div", "mod"])
 

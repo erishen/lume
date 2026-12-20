@@ -1,7 +1,7 @@
 // Lume 内置函数声明 —— 由 C 运行时提供，非 .lume 源码定义。
 // 本文件仅供编辑器“跳转到定义 / 大纲”参考（Ctrl+Click 内置函数跳到这里），
 // 不会被编译或 import。每个函数附行为说明与实现位置。
-// 生成来源：interp.c bridge_seed_builtins() 注册表（143 个；143 个有手写说明，0 个是自动条目）。
+// 生成来源：interp.c bridge_seed_builtins() 注册表（151 个；151 个有手写说明，0 个是自动条目）。
 // 生成脚本：editor/lume-vscode/scripts/gen-builtins.py（lume 加内置后重跑即可，
 //          `--check` 只校验漂移，接在 `make check` 的 builtins-doc-gate 里）。
 
@@ -448,6 +448,30 @@ func kurtosis(x) {}  // 实现: lang/builtins_math.c
 
 // 单步几何收益 (P_last/P_first)^(1/(n-1)) - 1：日线数据即**日均**几何收益，不年化（要年化用 annualized_return，或自己 pow(1+r, 252) - 1）。n>=2，价格 <=0 返回 NaN。参数：prices → float。
 func geometric_return(prices) {}  // 实现: lang/builtins_math.c
+
+// 算术均值 Σx/n，空列表报错。参数：xs → float。公式与 lume-core 同源（lib/stats.lume 的 stat_mean 直接调它）。
+func mean(xs) {}  // 实现: lang/builtins_math.c
+
+// 样本方差（Welford 单遍递推，除 n-1），n>=2。参数：xs → float。
+func variance(xs) {}  // 实现: lang/builtins_math.c
+
+// 样本标准差 sqrt(variance)，n>=2。参数：xs → float。
+func stddev(xs) {}  // 实现: lang/builtins_math.c
+
+// 中位数：排序后取中点，偶数个取中间两个的平均。空列表报错。参数：xs → float。
+func median(xs) {}  // 实现: lang/builtins_math.c
+
+// 线性插值百分位：r = p/100·(n-1)，在 ⌊r⌋ 与 ⌈r⌉ 之间插值（与 R quantile type=7 同口径）。p ∈ [0,100]，越界报错。参数：xs, p → float。
+func percentile(xs, p) {}  // 实现: lang/builtins_math.c
+
+// 样本协方差（联合 Welford，除 n-1），两列表等长且 n>=2。参数：a, b → float。
+func covariance(a, b) {}  // 实现: lang/builtins_math.c
+
+// 秩次（1 起），并列取平均秩；返回与输入等长的 float 列表，常喂给 spearman。参数：xs → float[]。
+func rank(xs) {}  // 实现: lang/builtins_math.c
+
+// 标准正态分位函数（Acklam 反演），p ∈ (0,1)，越界报错；norminv(0.975) ≈ 1.959964。参数：p → float。
+func norminv(p) {}  // 实现: lang/builtins_math.c
 
 // ── 机器学习（GBDT） ──
 // 平方损失梯度提升回归树，训练出模型 map {base, lr, trees}，模型内部全是 GC 管的 list；参数 2..6（X, y 必填，rounds/depth/lr/min_leaf 可选）。

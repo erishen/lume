@@ -476,6 +476,8 @@ const char *const LUME_BUILTIN_NAMES[] = {
     "value_at_risk", "expected_shortfall", "param_var", "calmar_ratio",
     /* 相关/回归/分布形态 (#57, 2026-10-27, builtins_math.c) */
     "correlation", "linreg", "skew", "kurtosis", "spearman", "kelly_fraction",
+    /* §6.7 描述统计 (2026-12-20): core 有、宿主此前缺的一层 */
+    "mean", "variance", "stddev", "median", "percentile", "covariance", "rank", "norminv",
     /* 单步几何收益（旧 annualized_return 的语义，2026-12-19 更名拆出） */
     "geometric_return",
     /* 按 UTF-8 码点计的内建（2026-12-19）：字符串是字节序列，len/substr 按字节 */
@@ -551,6 +553,8 @@ static const BuiltinSig LUME_BUILTIN_SIG[] = {
     /* #57: 相关/回归/分布形态 (correlation/spearman/linreg 取两等长列表; skew/kurtosis/kelly 取单列表) */
     {"correlation",2,2}, {"spearman",2,2}, {"linreg",2,2},
     {"skew",1,1}, {"kurtosis",1,1}, {"kelly_fraction",1,1},
+    {"mean",1,1}, {"variance",1,1}, {"stddev",1,1}, {"median",1,1},
+    {"percentile",2,2}, {"covariance",2,2}, {"rank",1,1}, {"norminv",1,1},
     {"geometric_return",1,1},
     {"len_chars",1,1}, {"substr_chars",2,3},
     {"floor",1,1}, {"ceil",1,1}, {"round",1,1},
