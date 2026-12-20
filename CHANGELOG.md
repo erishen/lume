@@ -6,6 +6,28 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.4] - 2026-12-20
+
+### Fixed
+
+- **`/evidence` 过 128 条时留下的是最新的 128 条。** 索引以前先按 readdir 顺序
+  填满 128 格、之后再排序，于是"选谁"也取决于目录顺序：APFS / ext4 这类哈希目录
+  下，审计链会丢掉最新的 run、留着最旧的——0.17.2 加的 `truncated` 只解决了"别
+  假装看到全部"，没解决"留下的是哪一批"。现在边读边按名字降序插入（`run-` 前缀
+  是 `YYYYMMDD-HHMMSS`，名字序即时间序），满表时只有比表内最小名更新的记录才
+  挤掉它。冒烟用 200 条夹具钉住边界：`truncated:true` + 128 条 + 首条
+  `run-2026-199` + 末条 `run-2026-072`；换回旧逻辑实测首条 `run-2026-198`、
+  末条 `run-2026-000`，断言确实能抓住。
+
+### Docs
+
+- **两个运维端点写进发布包里的 README。** `/metrics` 与 `/evidence` 都由二进制
+  直接提供，但此前在包里查不到：`/evidence` 只在 agent-httpd 的 README 有一节，
+  `/metrics` 只在 `docs/ARCHITECTURE.md` 与 `docs/PITFALLS.md` 里被顺带提到。
+  `README.md` / `README.zh.md` 的「文档」之后新增「运维端点」一节，写清指标族与
+  共享计数器的来由，以及 `/evidence` 的索引形状、只回叶子名的 `dir_name`、
+  `truncated`、单段 `run_id`、未配置/目录缺失两种回应和只收 GET/HEAD 的约定。
+
 ## [0.17.3] - 2026-12-20
 
 ### Fixed
