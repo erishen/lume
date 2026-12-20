@@ -9,11 +9,16 @@
 # the list must be refreshed instead of quietly rotting.
 #
 # Why core has 99 builtins the host does not:
-#   - trig / hyperbolic (acos..tanh), the statistics and hypothesis-test
-#     family (mean..z_test), the distribution CDF/inverse helpers (chisq_p,
-#     f_pvalue, norminv, percentile, ...), the 30+ rand_* / sim_* generators
+#   - trig / hyperbolic (acos..tanh), the hypothesis-test family (ttest_p,
+#     z_test, chisq_stat, f_stat, ...) and the distribution CDF/inverse helpers
+#     (chisq_p, f_pvalue, ...), the 30+ rand_* / sim_* generators
 #     and option-pricing helpers (bs_*) are lume-core's language experiment
 #     surface. The host is a single server binary and never adopted them.
+#     The descriptive subset (mean / variance / stddev / median / percentile /
+#     covariance / rank / norminv) LEFT this list at 0.17.0: the host landed
+#     the §6.7 builtins so that import "std:stats" would not fail on its first
+#     mean() call, and an entry that is no longer in the diff is itself a
+#     failure here.
 #   - sql_tx_* come with core's OBJ_SQLTX handle object; the host uses its own
 #     app-specific sql_query/sql_write builtins and has no such object kind.
 #   - This is also why a core test fixture cannot be copied into the host's
@@ -112,7 +117,6 @@ chisq_p
 chisq_stat
 cos
 cosh
-covariance
 f_pvalue
 f_stat
 http_stream_close
@@ -122,11 +126,7 @@ ic
 information_ratio
 max_consecutive_losses
 matmul
-mean
-median
-norminv
 omega_ratio
-percentile
 proc_kill
 proc_read
 proc_wait
@@ -164,7 +164,6 @@ rand_triangular
 rand_von_mises
 rand_weibull
 rand_zipf
-rank
 rolling_cvar
 rolling_sharpe
 rolling_sortino
@@ -192,13 +191,11 @@ sql_tx_rollback
 sse_close
 sse_open
 sse_send
-stddev
 tan
 tanh
 treynor_ratio
 tstat
 ttest_p
-variance
 win_rate
 z_pvalue
 z_test
