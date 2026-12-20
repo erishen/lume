@@ -61,3 +61,33 @@ files byte-for-byte, so running it locally now catches a leak *before*
 `git add`. `make treecheck` is the older shell guard for build-machine paths.
 For the whole object database, `make deepcheck` is a manual audit tool and is
 deliberately not wired into CI.
+
+## Cutting a release
+
+Two repos ship in lockstep and the second one cannot be built without the
+first, so the order is fixed:
+
+1. `lume-core`: bump `LUME_CORE_VERSION` in its `Makefile`, add the
+   `## [x.y.z]` section to its CHANGELOG, then `make check`,
+   `make lib-backends` and a clean `make`. Tag `vX.Y.Z`, push `main` and the
+   tag, and wait for `ci` + `Release` on the tag before touching the host.
+2. Host: `make sync-lang` (moves `lang/PIN`), bump `LUME_VERSION` in the
+   `Makefile`, bump `ARG LUME_VERSION=` in `Dockerfile.scanner`, add the
+   `## [x.y.z]` section to the CHANGELOG, rebuild, and run `make check`,
+   `make test` and `make check-cross`. Only then tag.
+3. After the tag is pushed, verify the release itself: both workflows green,
+   asset count unchanged (host 12, core 8), the release body is the CHANGELOG
+   section rather than a bare "Full Changelog", and `latest` points at the new
+   tag. `make check-version` only proves the three literals agree locally; it
+   cannot see a scanner image pointed at the previous tarball.
+4. Download one artifact and run it: `--version` must print the new version and
+   at least one real request against the new feature must work. A tarball is
+   built from the pinned submodule commit, so this is also the only check that
+   the pin and the working tree actually agree.
+5. Move downstream pins (for example the image `ARG` in
+   `work/knowledge/medical-stats`) explicitly, never by accident.
+
+Steps 1-2 are what `make check-cross` exists for: it runs the four cross-tree
+gates in one go. Skipping it is how 0.17.0 shipped a `Dockerfile.scanner`
+pointing at `v0.16.7` and a parity allowlist listing eight builtins that had
+already become shared.
