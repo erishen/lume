@@ -6,6 +6,8 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-20
+
 ### Changed
 
 - **`lang/loader.c` 不再是 fork**：它曾是宿主自己的一份加载器（内存模块加载 +
