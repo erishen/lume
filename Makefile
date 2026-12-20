@@ -36,7 +36,7 @@ endif
 
 # 版本号: lume --version 读这个宏(单一来源)。默认值取最近一次发布 tag;
 # 打 release 前在此递增值, 保证二进制自报与 GitHub Release tag 一致。
-LUME_VERSION ?= 0.17.1
+LUME_VERSION ?= 0.17.2
 CFLAGS   += -DLUME_VERSION=\"$(LUME_VERSION)\"
 # LUME_HAS_HTTP: 出站 HTTP 内建(http_get/post/put/patch/delete)的开关。
 # 实现已在 lang/builtins_http.c(2026-10-05 从 lume-core 移植, 裸 socket +
@@ -966,6 +966,12 @@ check-version:
 	@python3 scripts/check-release-version.py
 	@python3 scripts/release-notes.py "v$(LUME_VERSION)" | grep -q . || \
 	  { echo "release-notes.py printed nothing for v$(LUME_VERSION) - has the CHANGELOG heading drifted?"; exit 1; }
+
+# Rewrite the two machine literals a release must move (Makefile + the scanner
+# image's ARG). The CHANGELOG heading is left to a human on purpose: a generated
+# stub is a stub that eventually ships. check-version fails until it exists.
+release-version:
+	@python3 scripts/set-release-version.py "$(VERSION)"
 
 # Re-generate tests/baseline-*.expected with the sibling lume-core
 # interpreter (build it with `make -C ../lume-core` first).  run_all.sh only
