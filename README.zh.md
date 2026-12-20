@@ -130,6 +130,29 @@ cd ~/.local/share/lume && ~/.local/bin/lume examples/sqlite-write.lume
   不做专用后端也不链客户端,附实测写入/读取数字、批量写 + 物化 rollup 的做法,
   以及什么条件下重新讨论。
 
+## 运维端点
+
+二进制自带两个运维端点，和所有路由一样在限流与鉴权闸门之后，不需要自己写
+`.lume` 路由。
+
+- **`/metrics`** —— Prometheus 文本格式(v0.0.4)，像 `/health` 一样内联返回。
+  计数器放在 fork 任何 worker 之前建好的同一块共享映射里，主循环和每个 worker
+  加的是同一批格子：`agenthttpd_requests_total{path="fast|slow"}`、
+  `agenthttpd_responses_total{status="1xx".."5xx"}`、
+  `agenthttpd_workers_busy` / `_total`、`agenthttpd_slow_queue_depth`、
+  `agenthttpd_slow_wait_ms_max`、`agenthttpd_agent_slots_taken` / `_max`、
+  `agenthttpd_chat_upstream_retries_total`、`agenthttpd_cgi_errors_total`、
+  `agenthttpd_pool_rejected_total`、`agenthttpd_uptime_seconds`。共享映射建不起来时
+  端点照样回 200 并在正文里说明——宁可无计量，也不让服务起不来。
+- **`/evidence`** —— 只读的 Verified Execution 审计链，读 `LUME_EVIDENCE_DIR`
+  指向的目录。`GET /evidence` 回索引(`"schema":"lume-evidence-index/1"`)，
+  字段为 `configured`、`dir_name`、`truncated`、`records[]`(`run_id` / `mtime` /
+  `size`，最新在前，最多 128 条)与 `verify`；`GET /evidence/<run_id>` 原样回一条
+  记录(1 MiB 上限)。抓取时要知道的几件事：`dir_name` 只给挂载点的叶子名，配置的
+  路径永不回吐；记录超过 128 条时 `truncated` 为 true，空答案不会假装是全部；
+  `run_id` 只接受 `[A-Za-z0-9._-]` 的单段；`LUME_EVIDENCE_DIR` 未设时仍回 200 且
+  `configured:false`，目录不存在回空索引。只有 GET/HEAD，写方法一律 405。
+
 ## 容器
 
 ```bash

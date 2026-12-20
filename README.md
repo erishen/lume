@@ -185,6 +185,36 @@ Quick start and Containers sections.
   read numbers, the batching + materialized-rollup recipe, and the reversal
   criteria.
 
+## Ops endpoints
+
+The binary serves two operations endpoints itself; both sit behind the same
+rate-limit and auth gates as every other route, and neither needs a `.lume`
+route of its own.
+
+- **`/metrics`** — Prometheus text exposition (v0.0.4), served inline like
+  `/health`. The counters live in one shared mapping created before any worker
+  forks, so the master loop and every pool worker increment the same cells:
+  `agenthttpd_requests_total{path="fast|slow"}`,
+  `agenthttpd_responses_total{status="1xx".."5xx"}`,
+  `agenthttpd_workers_busy` / `_total`, `agenthttpd_slow_queue_depth`,
+  `agenthttpd_slow_wait_ms_max`, `agenthttpd_agent_slots_taken` / `_max`,
+  `agenthttpd_chat_upstream_retries_total`, `agenthttpd_cgi_errors_total`,
+  `agenthttpd_pool_rejected_total`, `agenthttpd_uptime_seconds`. If the shared
+  mapping cannot be created the endpoint still answers 200 and says so —
+  the server runs unmetered rather than failing.
+- **`/evidence`** — read-only Verified Execution audit trail over the directory
+  in `LUME_EVIDENCE_DIR`. `GET /evidence` answers an index
+  (`"schema":"lume-evidence-index/1"`) with `configured`, `dir_name`,
+  `truncated`, `records[]` (`run_id` / `mtime` / `size`, newest first, at most
+  128) and `verify`; `GET /evidence/<run_id>` returns one record verbatim
+  (1 MiB cap). Details that matter when you scrape it: `dir_name` is only the
+  leaf name of the mount — the configured path is never echoed back;
+  `truncated` is true when more than 128 records exist, so an empty answer never
+  masquerades as the whole trail; `run_id` must be a single path segment of
+  `[A-Za-z0-9._-]`; unset `LUME_EVIDENCE_DIR` still answers 200 with
+  `configured:false`, and a missing directory answers an empty index. GET/HEAD
+  only — a writer method gets 405.
+
 ## Containers
 
 ```bash
