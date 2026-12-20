@@ -40,11 +40,29 @@
  */
 
 #include "lume.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 /* LUME_VISITS 开关：任意非 0/off/false 值启用（与 LUME_NO_FS 的开关习惯一致，
  * errs 往"开"的一边）。未设置 -> 关。 */
+/* 前入口钩子（loader_set_pre_entry 的唯一消费者）：把内嵌模块 load + exec
+ * 排在入口脚本之前。以前这段直接写在 loader.c 的 loader_run 里，于是宿主的
+ * loader.c 变成 lume-core 永远同步不进去的 fork；现在 loader.c 是上游原样
+ * 副本，注入点由宿主自己注册。`loader_run` 的 --check 分支不会调到这里。 */
+int lume_builtin_visits_pre_entry(VM *vm, char *errbuf, size_t errbuf_size) {
+    if (!lume_builtin_visits_enabled()) return 0;
+    if (load_module_source(vm, "builtin://visits", lume_builtin_visits_src(),
+                           errbuf, errbuf_size) != 0)
+        return -1;
+    Module *m = loader_find(vm, "builtin://visits");
+    if (!m) {
+        snprintf(errbuf, errbuf_size, "builtin visits: module not loaded");
+        return -1;
+    }
+    return loader_exec_module(vm, m, errbuf, errbuf_size);
+}
+
 bool lume_builtin_visits_enabled(void) {
     const char *v = getenv("LUME_VISITS");
     if (!v || !v[0]) return false;

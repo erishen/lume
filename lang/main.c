@@ -631,6 +631,11 @@ int main(int argc, char **argv) {
         vm_pop(&vm);
     }
 
+    /* Embedded modules that must register before the entry script: today just
+     * the visitor stats behind LUME_VISITS=1 (builtin_visits.c). The callback
+     * is a no-op when the switch is off, and loader_run skips it in --check. */
+    loader_set_pre_entry(lume_builtin_visits_pre_entry);
+
     /* Multi-file import/export: the loader parses + type-checks the entry
      * script and every module it imports (dependencies first), then executes
      * module top levels in dependency order, the entry's last (entry env ==
