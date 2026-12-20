@@ -6,6 +6,38 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-20
+
+### Added
+
+- **`GET /evidence` / `GET /evidence/<run_id>`**：`agent-httpd` 的只读审计端点，
+  把 lume-verified-exec 的执行证据链暴露成 HTTP（索引按 run_id 倒序，单条原样
+  返回，1 MiB 上限）。目录由 `LUME_EVIDENCE_DIR` 显式开启，未设置时回
+  `configured:false`；仅 GET/HEAD（写方法落到 405），位置在 same-origin gate
+  之前、与 `/metrics` 同一条限流/鉴权闸门之后。`run_id` 在路由层与 handler 各
+  校验一次：单段 `[A-Za-z0-9._-]`、禁 `..` 与 `/`，所以是审计端点而不是文件
+  服务器——无穿越、无递归。
+  审查中修掉三个缺陷：索引把 `run-....json` 当作 `run_id` 暴露（回查必然 404）、
+  成功分支的 `dir` 未走 JSON 转义（目录名含引号即输出非法 JSON）、超长路径
+  `snprintf` 截断未检查。
+
+### Changed
+
+- **`agent-httpd` 指针 `16f2b2f` → `69e4f55`**，同时吃到上游 `v0.13.2`：发版
+  不再可能给同一 tag 留下两个 Release 对象（`release-init` job + `finalize`
+  只读断言）、Release 正文改为 `CHANGELOG.md` 对应小节、`make check` 落地并接
+  进 CI、`src/http/body_tail.c` 把两处 body 尾发送收成一份（带单测）。线上行为
+  不变：`/health`、`/login`、`/logout`、`/metrics`、`/evidence` 均在 same-origin
+  gate 之前，写方法仍落到 405。
+
+### Build
+
+- **`make check-cross`**：把 `check-sync`、`check-parity`、`check-version`、
+  `check-baseline` 四条跨仓门禁收成一个目标。它们都需要同级的 lume-core 检出，
+  所以都不在 `make check` 里——0.17.0 发版因此连红两次（`Dockerfile.scanner`
+  的 tag 陈旧、8 个已变成 shared 的 builtin 仍留在 core-only 清单）。CONTRIBUTING
+  的 pre-PR 清单改为指向它。
+
 ## [0.17.0] - 2026-12-20
 
 ### Changed
