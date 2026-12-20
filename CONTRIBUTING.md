@@ -71,10 +71,12 @@ first, so the order is fixed:
    `## [x.y.z]` section to its CHANGELOG, then `make check`,
    `make lib-backends` and a clean `make`. Tag `vX.Y.Z`, push `main` and the
    tag, and wait for `ci` + `Release` on the tag before touching the host.
-2. Host: `make sync-lang` (moves `lang/PIN`), bump `LUME_VERSION` in the
-   `Makefile`, bump `ARG LUME_VERSION=` in `Dockerfile.scanner`, add the
-   `## [x.y.z]` section to the CHANGELOG, rebuild, and run `make check`,
-   `make test` and `make check-cross`. Only then tag.
+2. Host: `make sync-lang` (moves `lang/PIN`), then
+   `make release-version VERSION=x.y.z` — that rewrites the two machine
+   literals (`Makefile`, `Dockerfile.scanner`) and refuses a no-op, a backward
+   move, or literals that already disagree. Add the `## [x.y.z]` CHANGELOG
+   section by hand (the script will not invent prose), rebuild, and run
+   `make check`, `make test` and `make check-cross`. Only then tag.
 3. After the tag is pushed, verify the release itself: both workflows green,
    asset count unchanged (host 12, core 8), the release body is the CHANGELOG
    section rather than a bare "Full Changelog", and `latest` points at the new
