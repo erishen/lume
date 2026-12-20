@@ -4,6 +4,37 @@ All notable changes to Lume are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and versions aim for
 [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **`lang/loader.c` 不再是 fork**：它曾是宿主自己的一份加载器（内存模块加载 +
+  写死的「入口脚本前注入 `builtin://visits`」），因此 `lang/PIN` 只能把它列为
+  host_owned，上游在这个文件里做的任何事都拿不到——包括 `std:` 命名空间，而
+  它恰好就解析在这个文件里。
+  lume-core 已把那段能力收成 API（`load_module_source` /
+  `loader_exec_module` / `loader_set_pre_entry`），于是 fork 的理由消失了：
+  `lang/loader.c` 现在是上游原样副本（`lang/` 已 pin 到 lume-core `aaec6b6`），
+  访客统计的注入改由 `lang/builtin_visits.c` 的
+  `lume_builtin_visits_pre_entry()` 承担，`lang/main.c` 在 `loader_run` 之前
+  `loader_set_pre_entry()` 注册它——时机不变（entry 绑定之后、顶层执行之前，
+  `--check` 不触发），但宿主不再拥有加载器源码。
+  顺带得到 **`import "std:名字"`**：搜索 `$LUME_LIB`（PATH 风格）→
+  `<exe>/../lib` → `<exe>/../share/lume-core/lib`，扩展名可省，`..`/绝对路径
+  被拒。宿主自身没有 `lib/`，所以宿主侧要显式给 `LUME_LIB=<lume-core>/lib`。
+  验证：`make` 干净、137 条 smoke 全过、`LUME_VISITS=1` 仍先注册
+  `/api/visit` + `/api/visits`（`POST /api/visit` 返回 `{recorded,excluded}`）。
+
+### Known issues
+
+- **宿主还没有 §6.7 的统计/特殊函数内建**：`mean` / `variance` /
+  `tdist_cdf` / `ibeta` / `igamma` 等在 lume-core 有、这里没有。因此
+  `import "std:stats"` 能解析、能类型检查，但一执行就 `undefined variable
+  'mean'` —— lume-core 的 `lib/stats.lume` 正是靠这些内建。要让 medical-stats
+  这类项目把引擎换成 `std:` 库，先把 lume-core 的
+  `builtins_math_quant_stats.inc`（282 行）/ `builtins_math_stoch_a_special.inc`
+  （166 行）/ `builtins_math_basic.inc`（272 行）连同注册表并进来。
+
 ## [0.16.7] - 2026-12-19
 
 ### Added

@@ -12,9 +12,9 @@ builtins_internal.h 86 be273a1da6971063bd972d39674dd6b8
 builtins_math.c 3380 f4053cedf322066f1f52c882264df698
 builtins_sql.c 523 155ba4a360499cae8b56fc331476c5d0
 interp.c 385 f62c7aabfcadb8a87656bcd1efa13fee
-loader.c 5 4987cf832d9e3e78f6de4e6fe7a45eb5
-lume.h 139 d322cd2c015e3d9ac648ffd93e294c7a
-main.c 489 2883ba2da53e7a3e0ec12078bc9d7c35
+loader.c 0 e2c01faac87c5c1d9d333b32835bc5ad
+lume.h 143 2993251db36ff8ff6e994981d95d1193
+main.c 488 2883ba2da53e7a3e0ec12078bc9d7c35
 typecheck.c 188 4e7fb6e09af9f77b948d3352665fbf61
 typecheck_expr.c 50 107d5f94e8954a9708627c90f9887b76
 typecheck_stmt.c 70 7bcca4c8e9efd8f5551dd12ea247e241
