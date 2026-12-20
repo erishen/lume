@@ -6,6 +6,30 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.3] - 2026-12-20
+
+### Fixed
+
+- **语言 CGI 组不再靠首次 exec 的运气。** Ubuntu smoke 腿在 `288e111` 上红过：
+  `java CGI GET (expected=1 actual=0)`，而紧邻的 `java CGI POST` 通过——JVM 首次
+  启动在负载高的 runner 上越过 `CGI_TIMEOUT_SECONDS`（3s），服务端正确回了 504，
+  内容断言把它读成"缺 marker"。脚本里早有 `warm_cgi()` 和"首次 exec 是抽奖"的
+  注释，但那组 `go/ruby/rust/java/php` 循环早于该 helper，一直没预热。现在断言前
+  先打一次废弃请求，只消化冷启动代价，不动 slow-CGI 用例依赖的超时预算。
+
+### Added
+
+- **`release-version` 有了负例门禁**：`tests/test_set_release_version.py` 共 18 条
+  断言，在临时树里覆盖 5 类拒绝（空/格式错/同版本/倒退/两个字面量本就不一致）、
+  一次正常改写，以及数值比较（`0.9.0` 不算倒退）。已挂进 `make check` 的
+  `release-version-gate`；删掉脚本里的倒退检查可看到门禁变红。
+
+### Docs
+
+- **agent-httpd 的两个 README 补上 `/evidence`**：端点此前只有 CHANGELOG 与 smoke
+  覆盖，文档里查不到。现在中英两版都在 `/metrics` 条目后说明两个查询、`dir_name`
+  叶子名与 `truncated` 语义、1 MiB 上限与未配置时的 `configured:false`。
+
 ## [0.17.2] - 2026-12-20
 
 ### Fixed
