@@ -14,12 +14,19 @@ network path, so a local proxy cannot turn the suite into a false red.
 
 ## Before opening a PR
 
+`check-cross` is the aggregate for the gates that span both trees: the pin and
+builtin parity against the sibling lume-core, the release version literals, and
+the semantic baseline. They are not part of `make check` (they need a sibling
+checkout), so a release once went to a tag with `make check` green and the
+check-sync CI job red; run `make check-cross` before pushing anything and
+before cutting a tag.
+
 Run at minimum:
 
 ```
 make check
 make test
-make check-sync check-parity check-version check-baseline
+make check-cross       # = check-sync check-parity check-version check-baseline
 make privacycheck treecheck
 ```
 

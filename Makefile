@@ -973,6 +973,14 @@ check-version:
 check-baseline:
 	@python3 scripts/check-baseline.py
 
+# Every gate that spans the two trees, in one target.  These are deliberately
+# NOT part of `check` (they need a sibling checkout), which is exactly how a
+# release once shipped with a stale parity allowlist: `make check` was green
+# locally and the check-sync CI job went red on the tag.  Run this before
+# cutting a tag; CI runs the same legs in its check-sync job.
+check-cross: check-sync check-parity check-version check-baseline
+	@echo "ok   cross-repo gates: pin, parity, release versions, semantic baseline"
+
 # crypt_sha512 内建单测（glibc 生成 $6$ / macOS 平台报错 都算 PASS）。
 crypt-test: all
 	@./$(TARGET) tests/test-crypt.lume > /tmp/lume-crypt-test.out 2>&1; \
