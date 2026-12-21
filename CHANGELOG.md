@@ -6,6 +6,23 @@ All notable changes to Lume are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.5] - 2026-12-21
+
+### Fixed
+
+- **`/evidence` 只读普通文件。** 记录读取原来走 `fopen()`，会跟随符号链接：
+  能写证据目录的流水线只要放一个 `<run_id>.json -> /etc/passwd`，就能让这个
+  "审计端点不是文件服务器"的承诺失效，把 worker 有权限读到的任意文件按
+  `application/json` 送出去；名字是 `x.json` 的**目录**也回 200 + 空正文。
+  现在 `open()` 带 `O_NOFOLLOW`（平台支持才带），对同一个 fd `fstat` 要求
+  `S_ISREG`，大小也从该 fd 取，顺带消掉 stat/open 竞态；索引侧 `lstat` 后跳过
+  非普通文件，索引与单条读取对"什么是证据"口径一致。冒烟新增 3 条，换回旧实现
+  实测分别是 200 / 200 / 照旧列出。
+- **两个运维端点不再允许被缓存复读。** `/evidence`（索引、单条、各错误分支）与
+  `/metrics` 都回 `Cache-Control: no-store`：审计链是快照，前面挂一层共享缓存就会
+  把昨天的记录当今天的返回。冒烟新增 3 条断言。
+- README 的「运维端点」一节同步写明这两条约定（只有普通文件算记录、响应 no-store）。
+
 ## [0.17.4] - 2026-12-20
 
 ### Fixed
