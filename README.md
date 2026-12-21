@@ -213,7 +213,11 @@ route of its own.
   masquerades as the whole trail; `run_id` must be a single path segment of
   `[A-Za-z0-9._-]`; unset `LUME_EVIDENCE_DIR` still answers 200 with
   `configured:false`, and a missing directory answers an empty index. GET/HEAD
-  only — a writer method gets 405.
+  only — a writer method gets 405. Only regular files count: a `<run_id>.json`
+  that is a symlink or a directory is neither listed nor served, because the tree
+  is written by pipelines and a planted link must not become a file read. Both
+  `/metrics` and `/evidence` answer `Cache-Control: no-store` — an audit trail is
+  a snapshot, not a document a cache may replay.
 
 ## Containers
 

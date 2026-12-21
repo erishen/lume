@@ -151,7 +151,10 @@ cd ~/.local/share/lume && ~/.local/bin/lume examples/sqlite-write.lume
   记录(1 MiB 上限)。抓取时要知道的几件事：`dir_name` 只给挂载点的叶子名，配置的
   路径永不回吐；记录超过 128 条时 `truncated` 为 true，空答案不会假装是全部；
   `run_id` 只接受 `[A-Za-z0-9._-]` 的单段；`LUME_EVIDENCE_DIR` 未设时仍回 200 且
-  `configured:false`，目录不存在回空索引。只有 GET/HEAD，写方法一律 405。
+  `configured:false`，目录不存在回空索引。只有 GET/HEAD，写方法一律 405。只有
+  普通文件算记录：名字对但是符号链接或目录的条目既不列出也不可取，因为证据树是流水线
+  写的，别人放进去的链接不该变成一次文件读取。`/metrics` 与 `/evidence` 都回
+  `Cache-Control: no-store`——审计链是快照，不是可以拿来复读的文档。
 
 ## 容器
 
