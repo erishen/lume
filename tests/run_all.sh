@@ -134,7 +134,7 @@ SERVER_PID=$!
 # prefork 架构下 kill 父进程会留下孤儿 worker 继续占用端口: 用 pkill 按命令行
 # 兜底清掉整个服务实例, 否则下次运行 curl 会打到残留实例(状态被前序测试污染)。
 # prefork 架构下 kill 父进程会留下孤儿 worker: 按端口 lsof 兜底清干净
-# (pkill/pgrep 依赖 sysmond, 在本机沙箱环境不可用)。
+# (本机 ps 受限，进程存活判定改用 pgrep -f)。
 trap 'kill $SERVER_PID 2>/dev/null; lsof -ti tcp:$PORT 2>/dev/null | xargs kill -9 2>/dev/null; rm -rf "$ACCESS_LOG" "$SERVER_LOG"' EXIT
 
 # MCP 冷启动（fs/memory/think resident）在 CI 环境可能超过 5s：探测窗口拉长
@@ -288,7 +288,7 @@ for _ in $(seq 1 150); do
     fi
 done
 kill -0 $SERVER_PID 2>/dev/null || fail "server died under load"
-WORKERS=$(ps aux | grep -c "[b]in/lume /tmp/lume-demo-test")
+WORKERS=$(pgrep -f "[b]in/lume /tmp/lume-demo-test" | wc -l | tr -d ' ' || true)
 [ "$WORKERS" -ge 1 ] || fail "no server processes"
 [ "$GC_OK" -gt 0 ] || fail "GC stress: no request was served ($GC_FAIL/300 failed)"
 [ "$GC_FAIL" -le 3 ] || fail "GC stress: $GC_FAIL/300 requests failed while workers were alive"
