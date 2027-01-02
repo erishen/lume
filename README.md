@@ -398,4 +398,4 @@ and the agent answers from the real result — no Python, no MCP stdio process,
 no Node sidecar, no second LLM call.
 
 ## Related Articles
-- [Lume: An Agent DSL Server in a Single C11 Binary](https://erishen.cn/lume-en/)
+- [Lume: A Lightweight C11 Agent Runtime and Backend Framework](https://erishen.cn/lume-en/)
